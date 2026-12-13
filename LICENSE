@@ -1,0 +1,9 @@
+Copyright (c) 2026 Riiick. All rights reserved.
+
+This software and its source code are proprietary. No permission is granted to
+copy, modify, distribute or use them, in whole or in part, without written
+permission from the copyright holder.
+
+Third-party components keep their own licenses: Google Sans Flex (SIL Open Font
+License 1.1) and the Material shapes from AndroidX (Apache License 2.0), both in
+app/src/main/assets.

@@ -34,6 +34,10 @@ Without that file it falls back to the local debug key.
 - Material shapes from AndroidX, Apache License 2.0 (`app/src/main/assets/apache-2.0.txt`)
 - Lyrics from LRCLIB (https://lrclib.net) and LyricsPlus
 
+## License
+
+All rights reserved. See [LICENSE](LICENSE).
+
 ## Privacy
 
 See [PRIVACY.md](PRIVACY.md).
