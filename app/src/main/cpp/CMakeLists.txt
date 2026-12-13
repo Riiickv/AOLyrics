@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(field C)
+add_library(field SHARED field.c)
+target_compile_options(field PRIVATE -O3 -ffast-math -fvisibility=hidden -Wall)
+target_link_options(field PRIVATE -Wl,-z,max-page-size=16384 -Wl,--gc-sections)
+target_link_libraries(field m)
