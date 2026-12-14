@@ -39,6 +39,7 @@ internal fun PrivacyScreen(back: () -> Unit) {
                 say(if (BuildConfig.LRCLIB_ONLY) "To find the lyrics, the app sends the title, artist and length of the song to LRCLIB (lrclib.net)." else "To find the lyrics, the app sends the title, artist and length of the song to LyricsPlus (lyricsplus.binimum.org) and, if needed, to LRCLIB (lrclib.net).")
                 if (!BuildConfig.LRCLIB_ONLY) say("If animated covers are on, it sends the title and artist to artwork.boidu.dev and downloads the video from Apple.")
                 if (Near.on) say("If you use Spotify, it asks Spotify for the cover of the song that is playing.")
+                if (BuildConfig.UPDATES) say("If Check for updates is on, the app asks GitHub (api.github.com) once a day for the latest version. GitHub sees your IP address.")
                 say("If you tap Buy a coffee, the app opens buymeacoffee.com/riiickv in your browser. Nothing else is sent with it.")
                 say(if (BuildConfig.LRCLIB_ONLY) "LRCLIB's servers see your IP address, the same as visiting any website. I don't run LRCLIB." else "Their servers see your IP address, the same as visiting any website. I don't run these services.")
 

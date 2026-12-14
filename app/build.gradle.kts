@@ -20,6 +20,7 @@ android {
         versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         buildConfigField("boolean", "STORE", "false")
+        buildConfigField("boolean", "UPDATES", "false")
         buildConfigField("boolean", "LRCLIB_ONLY", "${providers.gradleProperty("lrclibOnly").orNull == "true"}")
     }
     ndkVersion = "27.1.12297006"
@@ -56,6 +57,7 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += "release"
             applicationIdSuffix = ".git"
+            buildConfigField("boolean", "UPDATES", "true")
             signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
         create("store") {

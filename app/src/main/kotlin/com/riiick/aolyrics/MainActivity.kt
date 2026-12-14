@@ -9,6 +9,8 @@ import com.riiick.aolyrics.ui.FieldClock
 import com.riiick.aolyrics.ui.PaceMaker
 import com.riiick.aolyrics.ui.LocalField
 import com.riiick.aolyrics.ui.LocalSheets
+import com.riiick.aolyrics.ui.UpdateNotice
+import com.riiick.aolyrics.core.Updates
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -127,6 +129,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     Dock(place, Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = 1f - 0.8f * calm; renderEffect = if (calm > 0.01f) androidx.compose.ui.graphics.BlurEffect(14.dp.toPx() * calm, 14.dp.toPx() * calm) else null }.navigationBarsPadding().padding(bottom = 12.dp)) { name = it.name }
+                    UpdateNotice()
+                    LaunchedEffect(look.updates) { Updates.check(applicationContext) }
                     SheetHost()
                 }
             }

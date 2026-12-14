@@ -97,6 +97,7 @@ data class Look(
     val shine: Shine = Shine.MUSIC,
     val shineLevel: Float = 0.8f,
     val offset: Int = 400,
+    val updates: Boolean = true,
     val apps: Map<String, Boolean> = emptyMap(),
     val asked: Set<String> = emptySet(),
 ) {
@@ -168,7 +169,7 @@ object Store {
         put("v", 7); put("haptics", l.haptics); put("thump", l.thump.toDouble()); put("guess", l.guess); put("held", l.held); put("sung", l.sung); put("voice", l.voice); put("home", write(l.home)); put("lock", write(l.lock))
         put("shape", l.shape); put("spin", l.spin); put("backdrop", l.backdrop.name); put("film", l.film)
         put("sync", l.sync); put("react", l.react.toDouble())
-        put("homeShown", l.homeShown); put("asked", l.asked.joinToString(",")); put("offset", l.offset); put("apps", JSONObject(l.apps as Map<*, *>))
+        put("homeShown", l.homeShown); put("asked", l.asked.joinToString(",")); put("offset", l.offset); put("updates", l.updates); put("apps", JSONObject(l.apps as Map<*, *>))
     }
 
     private fun write(d: Deck) = JSONObject().apply { put("style", d.style.name); put("hidden", d.hidden.joinToString(",") { it.name }) }
@@ -203,7 +204,7 @@ object Store {
             pocket = o.optBoolean("pocket", d.pocket), controls = o.optBoolean("controls", d.controls), wakeTwice = o.optBoolean("wakeTwice", d.wakeTwice), effect = if (o.optString("effect") == "DOTS") Effect.AURA else named(o.optString("effect"), d.effect),
             brightness = o.optDouble("light", d.brightness.toDouble()).toFloat(), likeAod = o.optBoolean("likeAod", d.likeAod),
             effectLevel = o.optDouble("effectLevel", d.effectLevel.toDouble()).toFloat().let { if (o.optInt("v") < 5 && it in 0.595f..0.605f) d.effectLevel else it }, shine = named(o.optString("shine"), d.shine),
-            shineLevel = o.optDouble("shineLevel", d.shineLevel.toDouble()).toFloat(), offset = o.optInt("offset", d.offset),
+            shineLevel = o.optDouble("shineLevel", d.shineLevel.toDouble()).toFloat(), offset = o.optInt("offset", d.offset), updates = o.optBoolean("updates", d.updates),
             homeShown = o.optBoolean("homeShown", d.homeShown), asked = o.optString("asked").split(",").filter { it.isNotEmpty() }.toSet(),
             apps = o.optJSONObject("apps")?.takeIf { o.optInt("v") >= 7 || o.optBoolean("pick") }?.let { a -> a.keys().asSequence().associateWith { a.optBoolean(it) } } ?: emptyMap(),
         )

@@ -432,6 +432,12 @@ fun SettingsScreen() {
         }
 
         Title("About")
+        if (com.riiick.aolyrics.BuildConfig.UPDATES) {
+            val release by com.riiick.aolyrics.core.Updates.found.collectAsStateWithLifecycle()
+            val context = LocalContext.current
+            Tile("Check for updates", look.updates, Modifier.fillMaxWidth(), "Once a day, on GitHub") { Store.set { it.copy(updates = !it.updates) } }
+            release?.let { r -> Chip("Download ${r.version}", true, Modifier.fillMaxWidth(), height = 60.dp) { download(context, r) } }
+        }
         Chip("Privacy policy", false, Modifier.fillMaxWidth(), height = 60.dp) { policy = true }
         Chip("Licenses", false, Modifier.fillMaxWidth(), height = 60.dp) { licenses = true }
         Txt("AOLyrics ${com.riiick.aolyrics.BuildConfig.VERSION_NAME}", Flex.text(14, 500, c.muted), Modifier.fillMaxWidth().padding(top = 18.dp), align = TextAlign.Center)
