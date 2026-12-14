@@ -135,7 +135,7 @@ fun AppTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun SongLyrics(look: Look, mood: Mood, modifier: Modifier = Modifier, onSeek: ((Long) -> Unit)? = null, onRole: ((Role) -> Unit)? = null, onTap: () -> Unit = {}, onTwice: (() -> Unit)? = null, tapSeeks: Boolean = true, calm: Boolean = false) {
+fun SongLyrics(look: Look, mood: Mood, modifier: Modifier = Modifier, onSeek: ((Long) -> Unit)? = null, onRole: ((Role) -> Unit)? = null, onTap: () -> Unit = {}, onTwice: (() -> Unit)? = null, tapSeeks: Boolean = true, calm: Boolean = false, grab: Boolean = true, shade: Boolean = false, onHold: (() -> Unit)? = null) {
     val found by Player.found.collectAsStateWithLifecycle()
     val track by Player.track.collectAsStateWithLifecycle()
     val beat by Player.beat.collectAsStateWithLifecycle()
@@ -146,7 +146,7 @@ fun SongLyrics(look: Look, mood: Mood, modifier: Modifier = Modifier, onSeek: ((
     Crossfade(synced?.lines ?: title, modifier, tween(420), label = "song") { lines ->
         LyricsStage(
             lines, if (lines === synced?.lines) look else look.copy(lines = 3), mood, Modifier.fillMaxSize(),
-            playing = beat.playing, follow = lines === synced?.lines, position = Player::position, onSeek = onSeek, onRole = onRole, onTap = onTap, onTwice = onTwice, tapSeeks = tapSeeks, calm = calm,
+            playing = beat.playing, follow = lines === synced?.lines, position = Player::position, onSeek = onSeek, onRole = onRole, onTap = onTap, onTwice = onTwice, tapSeeks = tapSeeks, calm = calm, grab = grab, shade = shade, onHold = onHold,
         )
     }
 }
@@ -167,7 +167,10 @@ fun NowScreen(setup: Setup?) {
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp, bottom = DOCK),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Cover(beat.playing, Modifier.weight(if (look.backdrop == Backdrop.COVER) 1.05f else 0.82f, fill = look.backdrop == Backdrop.COVER)) { if (look.homeShown) Player.openApp(context) else tap() }
+        val sheets = LocalSheets.current
+        val view = androidx.compose.ui.platform.LocalView.current
+        val whole = look.backdrop == Backdrop.COVER
+        if (!whole) Cover(beat.playing, Modifier.weight(0.82f, fill = false)) { if (look.homeShown) Player.openApp(context) else tap() }
         if (setup != null) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
                 Txt(setup.title, Flex.text(28, 700, c.ink), align = TextAlign.Center, lines = 2)
@@ -178,7 +181,7 @@ fun NowScreen(setup: Setup?) {
                 setup.skip?.let { Spacer(Modifier.height(8.dp)); Chip("Not now", false, Modifier.fillMaxWidth(), Flex.text(16, 600, c.ink), 52.dp, it) }
             }
         } else {
-            SongLyrics(look, mood, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 26.dp), onSeek = Player::seek, onTap = { if (!look.homeShown) tap() }, tapSeeks = look.homeShown)
+            SongLyrics(look, mood, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 26.dp), onSeek = Player::seek, onTap = { if (!look.homeShown) tap() }, tapSeeks = look.homeShown, shade = look.backdrop != Backdrop.NONE, onHold = if (whole) ({ view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); sheets.show { CoverSheet() } }) else null)
         }
         if (look.homeShown) PlayerDeck(look.home, lock = false, Modifier.padding(horizontal = 16.dp).pushes(round = if (look.home.style == DeckStyle.NEURAL) 44.dp else 38.dp).then(if (look.home.style == DeckStyle.NEURAL) Modifier.soft(44.dp, 14.dp, inner = c.accent.copy(alpha = 0.3f)) else Modifier.soft(38.dp)).padding(horizontal = 10.dp, vertical = 12.dp))
     }
@@ -258,6 +261,7 @@ fun TypeScreen() {
                 Fold("Layout", "${if (look.lines == 1) "1 line" else "${look.lines} lines"}, ${if (look.left) "left" else "center"}") {
                     Chips(listOf(1, 3, 5), look.lines, { if (it == 1) "1 line" else "$it lines" }) { n -> Store.set { it.copy(lines = n) } }
                     Chips(listOf(false, true), look.left, { if (it) "Left" else "Center" }) { l -> Store.set { it.copy(left = l) } }
+                    Tile("Duets on both sides", look.duet, Modifier.fillMaxWidth(), "Second singer on the right") { Store.set { it.copy(duet = !it.duet) } }
                 }
                 Fold("Advanced", "Duration, word effects, karaoke") {
                     Slide("Duration", look.flowMs / 1000f, 0.2f..1.6f, " s", steps = 28, decimals = 2, reset = plain.flowMs / 1000f) { v -> Store.set { it.copy(flowMs = (v * 1000).roundToInt()) } }
@@ -341,10 +345,30 @@ fun SettingsScreen() {
         Fold("What to show", listOfNotNull("Clock".takeIf { look.clock }, "song info".takeIf { look.song }, "player".takeIf { look.controls }).joinToString(", ").replaceFirstChar { it.uppercase() }.ifEmpty { "Lyrics only" }) {
             Tile("Clock", look.clock, Modifier.fillMaxWidth()) { Store.set { it.copy(clock = !it.clock) } }
             Tile("Song info", look.song, Modifier.fillMaxWidth()) { Store.set { it.copy(song = !it.song) } }
+            Tile("Scroll lyrics", look.aodScroll, Modifier.fillMaxWidth(), "Drag the lyrics, tap a line to jump to it") { Store.set { it.copy(aodScroll = !it.aodScroll) } }
             AnimatedVisibility(!look.controls) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Cap("Wake phone with")
                     Chips(listOf(false, true), look.wakeTwice, { if (it) "Double tap" else "Single tap" }) { w -> Store.set { it.copy(wakeTwice = w) } }
+                }
+            }
+        }
+        Fold("Layout", "Clock, lyrics, song info") {
+            Cap("Height on screen")
+            Slide("Clock", look.clockY * 100, 0f..100f, "%", steps = 50, reset = plain.clockY * 100) { v -> Store.set { it.copy(clockY = v / 100) } }
+            Slide("Lyrics", look.lyricsY * 100, 0f..100f, "%", steps = 50, reset = plain.lyricsY * 100) { v -> Store.set { it.copy(lyricsY = v / 100) } }
+            Slide("Song info", look.songY * 100, 0f..100f, "%", steps = 50, reset = plain.songY * 100) { v -> Store.set { it.copy(songY = v / 100) } }
+            Cap("Clock")
+            Slide("Size", look.clockSize, 30f..120f, steps = 45, reset = plain.clockSize) { v -> Store.set { it.copy(clockSize = v) } }
+            Slide("Weight", look.clockWeight, 100f..1000f, steps = 45, reset = plain.clockWeight) { v -> Store.set { it.copy(clockWeight = v) } }
+            Slide("Width", look.clockWidth, 25f..151f, steps = 42, reset = plain.clockWidth) { v -> Store.set { it.copy(clockWidth = v) } }
+        }
+        Fold("Album cover", look.aodCover.label) {
+            Chips(Backdrop.entries, look.aodCover, { it.label }) { b -> Store.set { it.copy(aodCover = b) } }
+            AnimatedVisibility(look.aodCover != Backdrop.NONE) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Slide("Opacity", look.aodCoverLevel * 100, 5f..100f, "%", steps = 19, reset = plain.aodCoverLevel * 100) { v -> Store.set { it.copy(aodCoverLevel = v / 100) } }
+                    if (!com.riiick.aolyrics.BuildConfig.LRCLIB_ONLY) Tile("Animated cover", look.aodFilm, Modifier.fillMaxWidth(), "Uses more battery") { Store.set { it.copy(aodFilm = !it.aodFilm) } }
                 }
             }
         }
@@ -387,8 +411,9 @@ fun SettingsScreen() {
         AnimatedVisibility(look.haptics) { Slide("Intensity", look.thump * 100, 10f..100f, "%", steps = 17, reset = plain.thump * 100) { v -> Store.set { it.copy(thump = v / 100) } } }
 
         Title("Lyrics")
-        Tile("Romanize lyrics", look.latin, Modifier.fillMaxWidth(), "Show non-Latin lyrics in Latin letters") { Store.set { it.copy(latin = !it.latin) } }
-        Slide("Sync offset", look.offset / 1000f, -2f..2f, " s", steps = 80, decimals = 2, reset = 0f) { v -> Store.set { it.copy(offset = (v * 1000).roundToInt()) } }
+        Cap("Romanize lyrics")
+        Chips(com.riiick.aolyrics.core.Roman.entries, look.roman, { it.label }) { r -> Store.set { it.copy(roman = r) } }
+        Slide("Sync offset", look.offset / 1000f, -2f..2f, " s", steps = 80, decimals = 2, reset = plain.offset / 1000f) { v -> Store.set { it.copy(offset = (v * 1000).roundToInt()) } }
 
         Title("Music apps")
         var hidden by remember { mutableStateOf(Apps.hidden(context)) }
@@ -409,8 +434,10 @@ fun SettingsScreen() {
         Title("About")
         Chip("Privacy policy", false, Modifier.fillMaxWidth(), height = 60.dp) { policy = true }
         Chip("Licenses", false, Modifier.fillMaxWidth(), height = 60.dp) { licenses = true }
+        Txt("AOLyrics ${com.riiick.aolyrics.BuildConfig.VERSION_NAME}", Flex.text(14, 500, c.muted), Modifier.fillMaxWidth().padding(top = 18.dp), align = TextAlign.Center)
     } }
     PageTitle("Settings", scroll, bar)
+    Logo(Modifier.align(Alignment.TopEnd).padding(top = bar + 22.dp, end = 16.dp))
     }
 }
 

@@ -8,15 +8,16 @@ plugins {
 val upload = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
 
 android {
+    packaging { resources { excludes += setOf("META-INF/CONTRIBUTORS.md", "META-INF/LICENSE.md", "META-INF/NOTICE.md") } }
     namespace = "com.riiick.aolyrics"
     compileSdk { version = release(36) }
 
     defaultConfig {
-        applicationId = "com.riiick.aolyrics"
+        applicationId = (findProperty("appId") as String?) ?: "com.riiick.aolyrics"
         minSdk { version = release(33) }
         targetSdk { version = release(36) }
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (findProperty("appCode") as String?)?.toInt() ?: 1
+        versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         buildConfigField("boolean", "STORE", "false")
         buildConfigField("boolean", "LRCLIB_ONLY", "${providers.gradleProperty("lrclibOnly").orNull == "true"}")
@@ -78,6 +79,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.graphics.shapes)
+    implementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")
 }

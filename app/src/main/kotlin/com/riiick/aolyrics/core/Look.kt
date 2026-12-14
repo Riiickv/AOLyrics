@@ -31,7 +31,9 @@ enum class Flow(val label: String) {
     val byWord: Boolean get() = this == RIPPLE || this == SCATTER
 }
 
-enum class Effect(val label: String) { NONE("None"), EDGE("Edges"), POOL("Bottom"), DOTS("Dots") }
+enum class Effect(val label: String) { NONE("None"), EDGE("Edges"), POOL("Bottom"), AURA("Aura") }
+
+enum class Roman(val label: String) { OFF("Off"), ON("Romanized"), ABOVE("With original"), GRADUAL("Gradual") }
 
 enum class Part(val label: String) {
     SONG("Song title"), PROGRESS("Progress bar"), TIME("Elapsed time"), PREVIOUS("Previous"), PLAY("Play/Pause"), NEXT("Next"),
@@ -70,7 +72,18 @@ data class Look(
     val haptics: Boolean = false,
     val thump: Float = 0.5f,
     val react: Float = 0.6f,
-    val latin: Boolean = true,
+    val roman: Roman = Roman.ON,
+    val duet: Boolean = true,
+    val clockY: Float = 0.1f,
+    val lyricsY: Float = 0.45f,
+    val songY: Float = 0.94f,
+    val clockSize: Float = 58f,
+    val clockWeight: Float = 560f,
+    val clockWidth: Float = 100f,
+    val aodCover: Backdrop = Backdrop.NONE,
+    val aodCoverLevel: Float = 0.35f,
+    val aodFilm: Boolean = false,
+    val aodScroll: Boolean = false,
     val aod: Boolean = true,
     val clock: Boolean = true,
     val song: Boolean = true,
@@ -83,10 +96,12 @@ data class Look(
     val brightness: Float = 0.12f,
     val shine: Shine = Shine.MUSIC,
     val shineLevel: Float = 0.8f,
-    val offset: Int = 0,
+    val offset: Int = 400,
     val apps: Map<String, Boolean> = emptyMap(),
     val asked: Set<String> = emptySet(),
 ) {
+    val latin: Boolean get() = roman != Roman.OFF
+
     fun style(role: Role) = when (role) { Role.PREV -> prev; Role.NOW -> now; Role.NEXT -> next }
     fun with(role: Role, s: LineStyle) = when (role) {
         Role.PREV -> copy(prev = s)
@@ -147,7 +162,7 @@ object Store {
     private fun write(l: Look) = JSONObject().apply {
         put("prev", write(l.prev)); put("now", write(l.now)); put("next", write(l.next))
         put("flow", l.flow.name); put("flowMs", l.flowMs); put("lines", l.lines); put("left", l.left)
-        put("fill", l.fill); put("latin", l.latin); put("aod", l.aod); put("clock", l.clock); put("song", l.song)
+        put("fill", l.fill); put("roman", l.roman.name); put("duet", l.duet); put("clockY", l.clockY.toDouble()); put("lyricsY", l.lyricsY.toDouble()); put("songY", l.songY.toDouble()); put("clockSize", l.clockSize.toDouble()); put("clockWeight", l.clockWeight.toDouble()); put("clockWidth", l.clockWidth.toDouble()); put("aodCover", l.aodCover.name); put("aodCoverLevel", l.aodCoverLevel.toDouble()); put("aodFilm", l.aodFilm); put("aodScroll", l.aodScroll); put("aod", l.aod); put("clock", l.clock); put("song", l.song)
         put("pocket", l.pocket); put("controls", l.controls); put("wakeTwice", l.wakeTwice); put("effect", l.effect.name); put("light", l.brightness.toDouble()); put("likeAod", l.likeAod)
         put("effectLevel", l.effectLevel.toDouble()); put("shine", l.shine.name); put("shineLevel", l.shineLevel.toDouble())
         put("v", 7); put("haptics", l.haptics); put("thump", l.thump.toDouble()); put("guess", l.guess); put("held", l.held); put("sung", l.sung); put("voice", l.voice); put("home", write(l.home)); put("lock", write(l.lock))
@@ -181,9 +196,11 @@ object Store {
             left = o.optBoolean("left", d.left), fill = o.optBoolean("fill", d.fill),
             guess = o.optBoolean("guess", d.guess), held = o.optBoolean("held", d.held), sung = o.optBoolean("sung", d.sung), voice = o.optBoolean("voice", d.voice), home = read(o.optJSONObject("home"), d.home).renew(o), lock = read(o.optJSONObject("lock"), d.lock).renew(o),
             shape = o.optString("shape", d.shape), spin = o.optBoolean("spin", d.spin), backdrop = named(o.optString("backdrop"), d.backdrop), film = o.optBoolean("film", d.film),
-            sync = o.optBoolean("sync", d.sync), haptics = o.optBoolean("haptics", d.haptics), thump = if (o.optInt("v") < 6) d.thump else o.optDouble("thump", d.thump.toDouble()).toFloat(), react = o.optDouble("react", d.react.toDouble()).toFloat(), latin = o.optBoolean("latin", d.latin),
+            sync = o.optBoolean("sync", d.sync), haptics = o.optBoolean("haptics", d.haptics), thump = if (o.optInt("v") < 6) d.thump else o.optDouble("thump", d.thump.toDouble()).toFloat(), react = o.optDouble("react", d.react.toDouble()).toFloat(), roman = named(o.optString("roman"), if (o.optBoolean("latin", true)) Roman.ON else Roman.OFF), duet = o.optBoolean("duet", d.duet),
+            clockY = f(o, "clockY", d.clockY), lyricsY = f(o, "lyricsY", d.lyricsY), songY = f(o, "songY", d.songY), clockSize = f(o, "clockSize", d.clockSize), clockWeight = f(o, "clockWeight", d.clockWeight), clockWidth = f(o, "clockWidth", d.clockWidth),
+            aodCover = named(o.optString("aodCover"), d.aodCover), aodCoverLevel = f(o, "aodCoverLevel", d.aodCoverLevel), aodFilm = o.optBoolean("aodFilm", d.aodFilm), aodScroll = o.optBoolean("aodScroll", d.aodScroll),
             aod = o.optBoolean("aod", d.aod), clock = o.optBoolean("clock", d.clock), song = o.optBoolean("song", d.song),
-            pocket = o.optBoolean("pocket", d.pocket), controls = o.optBoolean("controls", d.controls), wakeTwice = o.optBoolean("wakeTwice", d.wakeTwice), effect = named(o.optString("effect"), d.effect),
+            pocket = o.optBoolean("pocket", d.pocket), controls = o.optBoolean("controls", d.controls), wakeTwice = o.optBoolean("wakeTwice", d.wakeTwice), effect = if (o.optString("effect") == "DOTS") Effect.AURA else named(o.optString("effect"), d.effect),
             brightness = o.optDouble("light", d.brightness.toDouble()).toFloat(), likeAod = o.optBoolean("likeAod", d.likeAod),
             effectLevel = o.optDouble("effectLevel", d.effectLevel.toDouble()).toFloat().let { if (o.optInt("v") < 5 && it in 0.595f..0.605f) d.effectLevel else it }, shine = named(o.optString("shine"), d.shine),
             shineLevel = o.optDouble("shineLevel", d.shineLevel.toDouble()).toFloat(), offset = o.optInt("offset", d.offset),
@@ -201,6 +218,8 @@ object Store {
             Tint(named(o.optString("tint"), d.tint.kind), f("from", d.tint.from), f("to", d.tint.to), f("strength", d.tint.strength)),
         )
     }
+
+    private fun f(o: JSONObject, key: String, or: Float) = o.optDouble(key, or.toDouble()).toFloat()
 
     private inline fun <reified T : Enum<T>> named(name: String, or: T): T = enumValues<T>().firstOrNull { it.name == name } ?: or
 }

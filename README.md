@@ -32,6 +32,7 @@ Without that file it falls back to the local debug key.
 
 - Google Sans Flex, SIL Open Font License 1.1 (`app/src/main/assets/flex-OFL.txt`)
 - Material shapes from AndroidX, Apache License 2.0 (`app/src/main/assets/apache-2.0.txt`)
+- Kuromoji (Atilika), Apache License 2.0, with the mecab-ipadic dictionary (`app/src/main/assets/ipadic-NOTICE.txt`)
 - Lyrics from LRCLIB (https://lrclib.net) and LyricsPlus
 
 ## License

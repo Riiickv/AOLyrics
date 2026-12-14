@@ -23,10 +23,12 @@ class Source(context: Context) {
     private val dir = File(context.cacheDir, "lyrics").apply { mkdirs() }
 
     suspend fun find(track: Track, latin: Boolean, guess: Boolean): Found = withContext(Dispatchers.IO) {
-        val file = File(dir, hash("${track.title}|${track.artist}|${track.duration / 2000}|$latin|2"))
+        val file = File(dir, hash("${track.title}|${track.artist}|${track.duration / 2000}|$latin|3"))
         runCatching { if (file.exists()) return@withContext read(JSONObject(file.readText()), track, latin, guess) ?: Found.None }
         val record = try {
-            (if (BuildConfig.LRCLIB_ONLY) null else runCatching { plus(track) }.getOrNull())?.takeIf { good(it, track, latin) } ?: fetch(track, latin)
+            val word = if (BuildConfig.LRCLIB_ONLY) null else runCatching { plus(track) }.getOrNull()
+            val kept = word?.takeIf { latin && good(it, track, false) }
+            word?.takeIf { good(it, track, latin) } ?: fetch(track, latin).let { f -> if (kept != null && (f == null || !isLatin(f.optString("syncedLyrics")))) kept else f }
         } catch (e: Exception) {
             return@withContext Found.Offline
         } ?: return@withContext Found.None
@@ -47,7 +49,6 @@ class Source(context: Context) {
         val lines = Lyrics.parsePlus(o, track.duration)
         if (lines.none { it.timed && !it.rest }) return false
         val text = lines.joinToString(" ") { it.text }
-        if (latin && text.any { it in '\u3040'..'\u30ff' } && text.any { it in '\u4e00'..'\u9fff' }) return false
         if (track.duration <= 0) return true
         val length = o.optJSONObject("processingTime")?.optJSONObject("selectedSongMetadata")?.optDouble("duration", 0.0) ?: 0.0
         return if (length > 0) abs(length * 1000 - track.duration) <= 3_500 else lines.last().start < track.duration
@@ -119,11 +120,9 @@ class Source(context: Context) {
         private fun romanise(lines: List<Line>): List<Line> {
             val all = lines.joinToString("") { it.text }
             if (isLatin(all)) return lines
-            val kana = all.any { it in '぀'..'ヿ' }
-            val han = all.any { it in '一'..'鿿' }
-            if (kana && han) return lines
+            if (Kana.japanese(all)) return runCatching { lines.map { l -> if (l.rest) l else l.copy(words = Kana.line(l.words)) } }.getOrElse { lines }
             val t = runCatching { Transliterator.getInstance("Any-Latin") }.getOrNull() ?: return lines
-            return lines.map { l -> if (l.rest) l else l.copy(words = l.words.map { it.copy(text = t.transliterate(it.text)) }) }
+            return lines.map { l -> if (l.rest) l else l.copy(words = l.words.map { it.copy(text = t.transliterate(it.text), native = it.text) }) }
         }
     }
 }

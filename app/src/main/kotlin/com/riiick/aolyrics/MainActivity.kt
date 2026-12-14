@@ -102,11 +102,13 @@ class MainActivity : ComponentActivity() {
                     Thumping(thumps)
                     PaceMaker(calm = false)
                     FieldClock(LocalField.current)
-                    Glow(mood, shines, lit = look.shine != Shine.OFF, level = look.shineLevel * (if (front) 1.35f else 0.8f), react = if (look.sync) look.react else 0f, edge = if (front) 1f else 0.7f, pool = if (front) 1f else 0.5f, dots = if (front) 1.2f else 0.7f)
+                    val asking = LocalSheets.current.let { it.up && it.middle }
+                    val calm by androidx.compose.animation.core.animateFloatAsState(if (asking) 1f else 0f, tween(if (asking) 450 else 380), label = "calm")
+                    Glow(mood, shines, lit = look.shine != Shine.OFF, level = look.shineLevel * (if (front) 1.35f else 0.8f), hush = calm, react = if (look.sync) look.react else 0f, edge = if (front) 1f else 0.7f, pool = if (front) 1f else 0.5f, dots = if (front) 1.2f else 0.7f)
                     val field = LocalField.current
                     AnimatedContent(
                         place,
-                        Modifier.graphicsLayer { compositingStrategy = if (field.lift > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }.drawWithContent {
+                        Modifier.graphicsLayer { alpha = 1f - 0.8f * calm; renderEffect = if (calm > 0.01f) androidx.compose.ui.graphics.BlurEffect(14.dp.toPx() * calm, 14.dp.toPx() * calm) else null; compositingStrategy = if (field.lift > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }.drawWithContent {
                             drawContent()
                             val foot = size.height - field.lift
                             if (field.lift > 0f) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), foot - 72.dp.toPx(), foot - 14.dp.toPx()), blendMode = BlendMode.DstIn)
@@ -124,7 +126,7 @@ class MainActivity : ComponentActivity() {
                             Place.SETTINGS -> SettingsScreen()
                         }
                     }
-                    Dock(place, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)) { name = it.name }
+                    Dock(place, Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = 1f - 0.8f * calm; renderEffect = if (calm > 0.01f) androidx.compose.ui.graphics.BlurEffect(14.dp.toPx() * calm, 14.dp.toPx() * calm) else null }.navigationBarsPadding().padding(bottom = 12.dp)) { name = it.name }
                     SheetHost()
                 }
             }

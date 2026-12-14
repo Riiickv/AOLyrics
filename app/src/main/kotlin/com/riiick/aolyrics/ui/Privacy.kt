@@ -32,13 +32,14 @@ internal fun PrivacyScreen(back: () -> Unit) {
                 Modifier.fillMaxSize().meltEdges(bar + 76.dp, DOCK, gone = bar + 40.dp).verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = bar + 96.dp, bottom = DOCK + 12.dp),
                 Arrangement.spacedBy(10.dp),
             ) {
-                say("Last updated: 13 December 2026")
+                say("Last updated: 14 December 2026")
                 say("I made AOLyrics because I wanted to see the lyrics on my lock screen while music plays. There is no account, no ads and no tracking. I don't have a server and I don't collect anything.")
 
                 Title("What AOLyrics sends")
                 say(if (BuildConfig.LRCLIB_ONLY) "To find the lyrics, the app sends the title, artist and length of the song to LRCLIB (lrclib.net)." else "To find the lyrics, the app sends the title, artist and length of the song to LyricsPlus (lyricsplus.binimum.org) and, if needed, to LRCLIB (lrclib.net).")
                 if (!BuildConfig.LRCLIB_ONLY) say("If animated covers are on, it sends the title and artist to artwork.boidu.dev and downloads the video from Apple.")
                 if (Near.on) say("If you use Spotify, it asks Spotify for the cover of the song that is playing.")
+                say("If you tap Buy a coffee, the app opens buymeacoffee.com/riiickv in your browser. Nothing else is sent with it.")
                 say(if (BuildConfig.LRCLIB_ONLY) "LRCLIB's servers see your IP address, the same as visiting any website. I don't run LRCLIB." else "Their servers see your IP address, the same as visiting any website. I don't run these services.")
 
                 Title("What stays on your phone")

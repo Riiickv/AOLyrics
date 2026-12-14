@@ -1,10 +1,17 @@
 package com.riiick.aolyrics.ui
 
+import androidx.compose.ui.graphics.nativeCanvas
+
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.toArgb
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -13,6 +20,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -69,7 +78,9 @@ class Sheets {
     var up by mutableStateOf(false)
         internal set
     internal var keys by mutableStateOf(false)
-    fun show(keyboard: Boolean = false, what: @Composable () -> Unit) { keys = keyboard; content = what; up = true }
+    internal var middle by mutableStateOf(false)
+    fun show(keyboard: Boolean = false, what: @Composable () -> Unit) { keys = keyboard; middle = false; content = what; up = true }
+    fun dialog(what: @Composable () -> Unit) { keys = false; middle = true; content = what; up = true }
     fun hide() { up = false }
 }
 
@@ -82,11 +93,38 @@ fun BoxScope.SheetHost() {
     val field = LocalField.current
     val density = LocalDensity.current.density
     BackHandler(sheets.up) { sheets.hide() }
+    val asking = sheets.up && sheets.middle
+    val halo = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(asking) {
+        if (asking) {
+            halo.animateTo(1f, tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { field.halo = value }
+            halo.animateTo(0.45f, tween(900)) { field.halo = value }
+        } else halo.animateTo(0f, tween(320)) { field.halo = value }
+    }
     AnimatedVisibility(sheets.up, Modifier.fillMaxSize(), enter = fadeIn(tween(200)), exit = fadeOut(tween(260))) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (sheets.keys) 0f else 0.55f)).pointerInput(Unit) { detectTapGestures { sheets.hide() } })
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (sheets.keys || sheets.middle) 0f else 0.3f)).pointerInput(Unit) { detectTapGestures { sheets.hide() } })
     }
     AnimatedVisibility(
-        sheets.up, Modifier.align(Alignment.BottomCenter),
+        sheets.up && sheets.middle, Modifier.align(Alignment.Center),
+        enter = fadeIn(tween(220)) + scaleIn(spring(0.72f, 420f), 0.86f), exit = fadeOut(tween(200)) + scaleOut(tween(200), 0.94f),
+    ) {
+        val round = 36.dp
+        val card = lerp(Color(0xFF0C0D10), c.accent, 0.05f).toArgb()
+        Column(
+            Modifier.padding(horizontal = 26.dp).fillMaxWidth().onGloballyPositioned { field.haloAt = Rect(it.positionInRoot(), Size(it.size.width.toFloat(), it.size.height.toFloat())) }.pushes(round = round, reach = 90.dp, gain = 1.6f, alone = true).drawBehind {
+                drawIntoCanvas { canvas ->
+                    val shade = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(230, 0, 0, 0); maskFilter = android.graphics.BlurMaskFilter(26.dp.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL) }
+                    val out = 8.dp.toPx()
+                    canvas.nativeCanvas.drawRoundRect(-out, -out, size.width + out, size.height + out, round.toPx() + out, round.toPx() + out, shade)
+                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = card; maskFilter = android.graphics.BlurMaskFilter(10.dp.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL) }
+                    canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, round.toPx(), round.toPx(), paint)
+                }
+            }.pointerInput(Unit) { detectTapGestures { } }.padding(top = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) { sheets.content?.invoke() }
+    }
+    AnimatedVisibility(
+        sheets.up && !sheets.middle, Modifier.align(Alignment.BottomCenter),
         enter = slideInVertically(spring(if (sheets.keys) 0.9f else 0.82f, if (sheets.keys) 520f else 380f)) { it }, exit = slideOutVertically(tween(if (sheets.keys) 190 else 240)) { it },
     ) {
         DisposableEffect(Unit) { onDispose { field.lift = 0f } }
@@ -94,20 +132,23 @@ fun BoxScope.SheetHost() {
         val y by animateFloatAsState(pull, spring(0.8f, 600f), label = "pull")
         val top = 40.dp
         val rim = RoundedCornerShape(topStart = top, topEnd = top)
+        val corner = LocalView.current.rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT)?.radius?.toFloat()?.takeIf { it > 0f } ?: (46 * density)
         Column(
             Modifier.graphicsLayer { translationY = y }.fillMaxWidth()
-                .then(if (sheets.keys) Modifier.onGloballyPositioned { field.lift = (it.findRootCoordinates().size.height - it.positionInRoot().y - MELT.value * 0.7f * density).coerceAtLeast(0f) }.pushes(reach = 90.dp, gain = 1.6f).drawBehind {
-                    val fade = MELT.toPx()
-                    drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black, startY = 0f, endY = fade), size = Size(size.width, fade))
-                    drawRect(Color.Black, Offset(0f, fade - 1f), Size(size.width, size.height * 2))
-                } else Modifier.clip(rim).background(lerp(Color(0xFF131313), c.accent, 0.06f)))
+                .then(Modifier.onGloballyPositioned { field.lift = (it.findRootCoordinates().size.height - it.positionInRoot().y - corner).coerceAtLeast(0f) }.pushes(round = top, reach = 90.dp, gain = 1.6f).drawBehind {
+                    drawIntoCanvas { canvas ->
+                        val edge = 16.dp.toPx()
+                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; maskFilter = android.graphics.BlurMaskFilter(edge, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+                        canvas.nativeCanvas.drawRoundRect(-edge * 2, edge * 0.4f, size.width + edge * 2, size.height + 300.dp.toPx(), top.toPx(), top.toPx(), paint)
+                    }
+                })
                 .pointerInput(Unit) { detectTapGestures { } }
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(onDragEnd = { if (pull > 90.dp.toPx()) sheets.hide(); pull = 0f }, onDragCancel = { pull = 0f }) { ch, dy -> ch.consume(); pull = (pull + dy).coerceAtLeast(0f) }
                 }.navigationBarsPadding().padding(bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (!sheets.keys) Box(Modifier.padding(top = 12.dp, bottom = 14.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.25f)))
+            if (!sheets.keys) Box(Modifier.padding(top = 12.dp, bottom = 14.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.25f))) else Box(Modifier.height(14.dp))
             sheets.content?.invoke()
         }
     }

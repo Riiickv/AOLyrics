@@ -2,9 +2,9 @@ package com.riiick.aolyrics.core
 
 import org.json.JSONObject
 
-data class Word(val text: String, val start: Long = -1, val end: Long = -1, val gap: Boolean = true, val back: Boolean = false)
+data class Word(val text: String, val start: Long = -1, val end: Long = -1, val gap: Boolean = true, val back: Boolean = false, val native: String? = null)
 
-data class Line(val start: Long, val end: Long, val words: List<Word>, val rest: Boolean = false) {
+data class Line(val start: Long, val end: Long, val words: List<Word>, val rest: Boolean = false, val side: Int = 0) {
     val text: String get() = buildString { words.forEachIndexed { i, w -> append(w.text); if (w.gap && i < words.lastIndex) append(' ') } }
     val timed: Boolean get() = words.any { it.start >= 0 }
 }
@@ -89,7 +89,8 @@ object Lyrics {
             }.let { l -> l.filter { !it.back } + l.filter { it.back } }
             val next = rows.getOrNull(i + 1)?.optLong("time") ?: maxOf(duration, start + 5_000)
             val stop = maxOf(start + row.optLong("duration"), words.maxOfOrNull { it.end } ?: 0)
-            Line(start, if (stop > start) stop else next, if (words.isEmpty()) split(row.optString("text")) else words)
+            val side = when (row.optJSONObject("element")?.optString("singer")) { "v1" -> 1; "v2" -> 2; else -> 0 }
+            Line(start, if (stop > start) stop else next, if (words.isEmpty()) split(row.optString("text")) else words, side = side)
         }.let(::withRests)
     }
 
@@ -169,7 +170,7 @@ object Lyrics {
     private fun withRests(lines: List<Line>): List<Line> {
         val out = mutableListOf<Line>()
         var at = 0L
-        lines.forEach { line ->
+        lines.map(::under).forEach { line ->
             if (line.words.isEmpty()) return@forEach
             if (line.start - at >= REST) out += rest(at, line.start)
             else if (out.isNotEmpty() && !out.last().rest && out.last().end > line.start) out[out.lastIndex] = out.last().copy(end = line.start)
@@ -177,6 +178,25 @@ object Lyrics {
             at = maxOf(line.end, line.start)
         }
         return out
+    }
+
+    private fun under(line: Line): Line {
+        val words = line.words
+        val marked = if (words.any { it.back }) words else {
+            var inside = false
+            val out = words.map { w ->
+                val open = w.text.startsWith("(")
+                if (open) inside = true
+                val back = inside
+                if (w.text.endsWith(")")) inside = false
+                if (back || open) w.copy(back = true) else w
+            }
+            if (out.none { it.back }) return line
+            out
+        }
+        val clean = marked.map { if (it.back) it.copy(text = it.text.trim('(', ')', ' '), native = it.native?.trim('(', ')', ' ')) else it }.filter { it.text.isNotEmpty() }
+        if (clean.isEmpty()) return line
+        return line.copy(words = clean.filter { !it.back } + clean.filter { it.back })
     }
 
     private fun rest(from: Long, to: Long): Line {

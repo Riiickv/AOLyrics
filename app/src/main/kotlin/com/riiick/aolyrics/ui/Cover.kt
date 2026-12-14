@@ -132,7 +132,7 @@ fun Cover(playing: Boolean, modifier: Modifier, onClick: () -> Unit) {
         modifier.padding(horizontal = 60.dp).aspectRatio(1f).graphicsLayer { scaleX = grow; scaleY = grow }.press(0.96f, onHold = hold, onClick = onClick)
             .semantics { contentDescription = "Cover. Tap to open the player, hold for options" },
     ) {
-        if (look.backdrop != Backdrop.COVER) Art(playing, Modifier.fillMaxSize().graphicsLayer { shape = Cut(morph, t.value.coerceIn(0f, 1f), turn); clip = true })
+        if (look.backdrop != Backdrop.COVER) Art(playing, Modifier.fillMaxSize().graphicsLayer { shape = Cut(morph, t.value.coerceIn(0f, 1f), turn); clip = true }, look.film)
     }
 }
 
@@ -192,12 +192,13 @@ private fun Reel(file: File, playing: Boolean, modifier: Modifier) {
 }
 
 @Composable
-fun BackdropLayer(shown: Boolean, playing: Boolean) {
+fun BackdropLayer(shown: Boolean, playing: Boolean, kind: Backdrop? = null, moving: Boolean? = null) {
     val look by Store.look.collectAsStateWithLifecycle()
     val cover by Player.cover.collectAsStateWithLifecycle()
     val seen by animateFloatAsState(if (shown) 1f else 0f, tween(420), label = "backdrop")
     val c = LocalColours.current
-    if (look.backdrop == Backdrop.NONE || seen == 0f) return
+    val backdrop = kind ?: look.backdrop
+    if (backdrop == Backdrop.NONE || seen == 0f) return
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen }) {
         Crossfade(cover, Modifier.fillMaxSize(), tween(900), label = "behind") { art ->
             if (art != null) {
@@ -206,7 +207,7 @@ fun BackdropLayer(shown: Boolean, playing: Boolean) {
             }
         }
         val tint = lerp(Color.Black, c.accent, 0.12f)
-        if (look.backdrop == Backdrop.BLUR) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.45f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.82f))))
+        if (backdrop == Backdrop.BLUR) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.45f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.82f))))
         else {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.3f), 0.5f to tint.copy(alpha = 0.8f), 1f to Color.Black.copy(alpha = 0.92f))))
             Art(
@@ -215,7 +216,9 @@ fun BackdropLayer(shown: Boolean, playing: Boolean) {
                     drawContent()
                     drawRect(Brush.verticalGradient(0f to Color.Black, 0.42f to Color.Black, 0.88f to Color.Transparent), blendMode = BlendMode.DstIn)
                 },
+                moving ?: look.film,
             )
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.6f).background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.3f), 0.42f to Color.Black.copy(alpha = 0.3f), 0.88f to Color.Transparent)))
             Box(Modifier.fillMaxWidth().height(110.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))))
         }
     }

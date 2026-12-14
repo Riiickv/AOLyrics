@@ -59,10 +59,17 @@ plain: |
             {"time":1000,"duration":200,"text":"e"},{"time":1200,"duration":500,"text":"nough "},{"time":1900,"duration":400,"text":"(oh)","isBackground":true},{"time":1800,"duration":900,"text":"go "}]},
             {"time":3500,"duration":900,"text":"plain line here"}]}""")
         val l = Lyrics.parsePlus(o, 10_000)
-        assertEquals("enough go (oh)", l[0].text)
+        assertEquals("enough go oh", l[0].text)
         assertEquals(listOf(false, true, true, false), l[0].words.map { it.gap })
         assertEquals(listOf(1000L, 1200L, 1800L, 1900L), l[0].words.map { it.start })
         assertTrue(l[0].words.last().back); assertTrue(!l[1].timed)
+    }
+
+    @Test fun brackets() {
+        val w = Lyrics.parseLrc("[00:01.00]Too young (to get bitter) now\n[00:05.00](Ooh)", 10_000)
+        assertEquals(listOf("Too", "young", "now", "to", "get", "bitter"), w[0].words.map { it.text })
+        assertEquals(listOf(false, false, false, true, true, true), w[0].words.map { it.back })
+        assertEquals("Ooh", w[1].words.single().text); assertTrue(w[1].words.single().back)
     }
 
     @Test fun guess() {

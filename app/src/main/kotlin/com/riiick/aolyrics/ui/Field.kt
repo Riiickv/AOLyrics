@@ -69,6 +69,7 @@ class Field {
 
     fun block(key: Any, rect: Rect, round: Float, text: Boolean = false) { blocks.getOrPut(key) { Block(rect, round, text) }.let { it.rect = rect; it.round = round; it.here = true } }
     fun free(key: Any) { blocks[key]?.here = false }
+    var alone: Any? = null
     fun clear(lines: Rect, bottom: Float) { room = lines.translate(-origin); floor = bottom - origin.y; cleared = true }
     fun unclear() { cleared = false }
     private var room = Rect.Zero
@@ -82,7 +83,7 @@ class Field {
     private var seen = 0f
     private var since = 0f
 
-    private class Ring(val x: Float, val y: Float, val force: Float, val end: Float) { var r = 0f }
+    private class Ring(val x: Float, val y: Float, val force: Float, val end: Float, val spin: Float) { var r = 0f }
     private val rings = ArrayList<Ring>()
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
@@ -91,6 +92,8 @@ class Field {
     var lift by mutableFloatStateOf(0f)
     var head by mutableFloatStateOf(0f)
     var headAt by mutableStateOf(Offset.Zero)
+    var halo by mutableFloatStateOf(0f)
+    var haloAt = Rect.Zero
 
     fun fit(to: Size, density: Float) {
         if (to == size || to.width < 1f || to.height < 1f) return
@@ -153,9 +156,9 @@ class Field {
         wake.trySend(Unit)
     }
 
-    fun knock(at: Offset, force: Float, wide: Float) {
-        if (n == 0 || rings.size >= 9) return
-        rings += Ring(at.x, at.y, force, wide * 2f)
+    fun knock(at: Offset, force: Float, wide: Float, spin: Float = 0f) {
+        if (n == 0 || rings.size >= 16) return
+        rings += Ring(at.x, at.y, force, wide * 2f, spin)
         wake.trySend(Unit)
     }
 
@@ -188,8 +191,8 @@ class Field {
                 val near = 1f - abs(d - ring.r) / band
                 if (near <= 0f || d < 1f) continue
                 val k = f * near * give[i] / d
-                vx[i] += (ox * turnCos[i] - oy * turnSin[i]) * k
-                vy[i] += (ox * turnSin[i] + oy * turnCos[i]) * k
+                vx[i] += (ox * turnCos[i] - oy * turnSin[i] - oy * ring.spin) * k
+                vy[i] += (ox * turnSin[i] + oy * turnCos[i] + ox * ring.spin) * k
             }
         }
         rings.removeAll { it.r >= it.end }
@@ -227,7 +230,7 @@ class Field {
     var bend = 0f
         val spot = FloatArray(6)
         val base = FloatArray(6)
-        var voice = 0f; var edge = 0f; var pool = 0f; var power = 0f; var beat = 0f; var high = 0f; var foot = 0f; var head = 0f; var raise = 0f; var dots = 0f
+        var voice = 0f; var edge = 0f; var pool = 0f; var power = 0f; var beat = 0f; var high = 0f; var foot = 0f; var head = 0f; var raise = 0f; var dots = 0f; var aura = 0f
         var tint = 0
     }
 
@@ -267,8 +270,9 @@ class Field {
         if (n == 0 || g.dots < 0.01f) return
         val w = size.width
         val dt = since
-        val it = blocks.values.iterator()
-        while (it.hasNext()) { val b = it.next(); b.power = (b.power + (if (b.here) dt else -dt) / 0.35f).coerceIn(0f, 1f); if (!b.here && b.power == 0f) it.remove() }
+        val one = alone
+        val it = blocks.entries.iterator()
+        while (it.hasNext()) { val (key, b) = it.next(); val on = b.here && (one == null || key === one); b.power = (b.power + (if (on) dt else -dt) / 0.35f).coerceIn(0f, 1f); if (!b.here && b.power == 0f) it.remove() }
         val all = blocks.values.filter { b -> b.power > 0f && !b.rect.isEmpty && b.rect.bottom > 0f && b.rect.top < g.foot && b.rect.right > 0f && b.rect.left < w }
         var walls = 0
         var texts = 0
@@ -289,7 +293,8 @@ class Field {
         add(g.foot, g.bend, g.beat, g.high, g.edge, g.pool, g.power, g.raise, g.head, g.voice, g.dots.coerceAtMost(1.6f))
         add(clearing, if (g.pool > 0.2f) floor else Float.MAX_VALUE, middle, tallest + 120f * unit, need, slim, room.center.x)
         add(voiceAt.x, voiceAt.y, headAt.x, headAt.y)
-        add(*g.spot); add(*g.amp); add(*g.wide); add(*g.base)
+        add(*g.spot); add(*g.amp); add(*g.wide); add(*g.base); add(g.aura)
+        add(halo, haloAt.left - origin.x, haloAt.top - origin.y, haloAt.right - origin.x, haloAt.bottom - origin.y)
         val count = Weave.weave(numbers, wallAt, walls, textAt, texts, columns, rows, pale, lots, spots, tints)
         if (count > 0) canvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, count * 6, spots, 0, marks, 0, tints, 0, null, 0, 0, paint)
     }
@@ -317,13 +322,13 @@ val LocalField = compositionLocalOf { Field() }
 @Composable
 fun FieldClock(field: Field) { val pace = LocalPace.current; LaunchedEffect(field, pace) { field.run(pace) } }
 
-fun Modifier.pushes(hold: Hold? = null, round: Dp = 30.dp, reach: Dp = 22.dp, gain: Float = 1f, boxed: Boolean = false,  text: Boolean = false): Modifier = composed {
+fun Modifier.pushes(hold: Hold? = null, round: Dp = 30.dp, reach: Dp = 22.dp, gain: Float = 1f, boxed: Boolean = false,  text: Boolean = false, alone: Boolean = false): Modifier = composed {
     val field = LocalField.current
     val within = boxed || LocalBoxed.current
     val melt = with(LocalDensity.current) { LocalMelt.current.let { it.first.toPx() to it.second.toPx() } }
     val key = remember { Any() }
     val corner = with(LocalDensity.current) { round.toPx() }
-    DisposableEffect(key) { onDispose { field.free(key) } }
+    DisposableEffect(key) { if (alone) field.alone = key; onDispose { if (field.alone === key) field.alone = null; field.free(key) } }
     val last = remember { arrayOf<Rect?>(null) }
     val time = remember { longArrayOf(0L) }
     onGloballyPositioned {

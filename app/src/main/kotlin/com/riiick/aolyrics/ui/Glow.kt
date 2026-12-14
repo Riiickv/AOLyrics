@@ -79,6 +79,7 @@ uniform float cell;
 uniform float unit;
 uniform float edge;
 uniform float pool;
+uniform float aura;
 uniform float power;
 uniform float faint;
 uniform float beat;
@@ -89,6 +90,8 @@ uniform float3 broad;
 uniform float foot;
 uniform float bend;
 uniform float head;
+uniform float halo;
+uniform float4 haloAt;
 uniform float raise;
 uniform float2 headAt;
 uniform float2 spot[3];
@@ -112,6 +115,7 @@ float3 light(float2 p) {
     float2 q = p / unit;
     float swell = 1.0 + 0.22 * sin(q.x * 0.009 + q.y * 0.008 - flow * 0.55 + 1.2 * sin(q.y * 0.005 - q.x * 0.006 + flow * 0.23));
     float3 l;
+    float2 at = voice.x + voice.y > 1.0 ? voice.xy : float2(size.x * 0.5, size.y * 0.45);
     for (int i = 0; i < 3; i++) {
 
         float near = unit * (11.0 + 6.0 * broad[i]) * (1.0 + 0.7 * beat);
@@ -122,8 +126,12 @@ float3 light(float2 p) {
         float g = amp[i] * exp(-2.0 * dot(v, v));
         float2 w = float2((p.x - base[i].x) / (size.x * 0.40), (p.y - foot - 12.0 * unit) / base[i].y);
         l[i] = edge * 0.62 * swell * rim * (0.002 * (1.0 - faint) + g) + pool * 0.70 * exp(-2.0 * dot(w, w));
+        float2 r = (p - at - unit * 46.0 * float2(sin(flow * 0.31 + float(i) * 2.1), cos(flow * 0.27 + float(i) * 1.7))) / (float2(size.x * 0.34, unit * 120.0) * broad[i]);
+        l[i] += aura * 0.34 * amp[i] * exp(-2.0 * dot(r, r));
     }
     l *= power * 0.8;
+    float2 hq = max(max(haloAt.xy - p, p - haloAt.zw), 0.0);
+    l += halo * 0.5 * (1.0 + 0.8 * beat) * float3(0.5, 0.32, 0.18) * exp(-dot(hq, hq) / (unit * unit * 6000.0 * (1.0 + 0.6 * beat)));
 
     float back = raise * 0.75 * exp(-max(foot - p.y, 0.0) / (unit * (13.0 + 8.0 * beat)));
     float u = p.x / size.x;
@@ -187,7 +195,7 @@ private fun along(way: Float, w: Float, h: Float, out: FloatArray, i: Int) {
 }
 
 @Composable
-fun Glow(mood: Mood, playing: Boolean, modifier: Modifier = Modifier, edge: Float = 1f, pool: Float = 1f, dots: Float = 1f, level: Float = 1f, react: Float = 0f,  lit: Boolean = true,  faint: Float = 0f) {
+fun Glow(mood: Mood, playing: Boolean, modifier: Modifier = Modifier, edge: Float = 1f, pool: Float = 1f, dots: Float = 1f, aura: Float = 0f, level: Float = 1f, react: Float = 0f,  lit: Boolean = true,  faint: Float = 0f, hush: Float = 0f) {
     val insets = androidx.compose.ui.platform.LocalView.current.rootWindowInsets
     val bend = insets?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT)?.radius?.toFloat()?.takeIf { it > 0f } ?: with(LocalDensity.current) { 46.dp.toPx() }
     val shader = remember { RuntimeShader(CODE) }
@@ -200,6 +208,7 @@ fun Glow(mood: Mood, playing: Boolean, modifier: Modifier = Modifier, edge: Floa
     val e by animateFloatAsState(edge, tween(700), label = "edge")
     val p by animateFloatAsState(pool, tween(700), label = "pool")
     val d by animateFloatAsState(dots, tween(700), label = "dots")
+    val au by animateFloatAsState(aura, tween(700), label = "aura")
     val pulse = LocalPulse.current
     val field = LocalField.current
     val head by animateFloatAsState(if (lit) field.head else 0f, tween(160), label = "head")
@@ -218,7 +227,12 @@ fun Glow(mood: Mood, playing: Boolean, modifier: Modifier = Modifier, edge: Floa
             val low = Ear.low
             val up = low - last
             last = low
-            if (Ear.hears && up > 0.18f && base[1] > 0f) for (i in 0..2) field.knock(if (pool > 0.2f) Offset(base[i * 2], pit[0]) else Offset(spot[i * 2], spot[i * 2 + 1]), (if (i == 0) 46f else 28f) * up * react, 120f * unit[0])
+            val box = field.haloAt
+            if (Ear.hears && up > 0.18f && field.halo > 0.05f && !box.isEmpty) for (i in 0..3) {
+                val a = (i * 1.5708f + last * 7f)
+                field.knock(Offset(box.center.x + box.width * 0.55f * kotlin.math.cos(a), box.center.y + box.height * 0.6f * kotlin.math.sin(a)) - field.origin, 34f * up * react, 140f * unit[0], if (i % 2 == 0) 0.8f else -0.8f)
+            }
+            if (Ear.hears && up > 0.18f && base[1] > 0f && field.halo < 0.05f) for (i in 0..2) field.knock(if (pool > 0.2f) Offset(base[i * 2], pit[0]) else Offset(spot[i * 2], spot[i * 2 + 1]), (if (i == 0) 46f else 28f) * up * react, 120f * unit[0])
         }
     }
     val line = remember { RuntimeShader(CODE) }
@@ -228,16 +242,17 @@ fun Glow(mood: Mood, playing: Boolean, modifier: Modifier = Modifier, edge: Floa
         field.fit(size, density)
         val tick = field.tick
         val lift = field.lift
-        val raised = if (lit) (lift / (120 * density)).coerceIn(0f, 1f) else 0f
+        val keep = 1f - hush
+        val raised = if (lit) (lift / (120 * density)).coerceIn(0f, 1f) * keep else 0f
         val time = pulse.floatValue
-        val strength = power
-        val title = head
+        val strength = power * keep
+        val title = head * keep
         val shine = mix(e, maxOf(e, 1f), raised)
         val well = p * (1f - 0.4f * raised)
         val many = d
         if (size.width < 1f) return false
         val tint = intArrayOf(a.toArgb(), b.toArgb(), c.toArgb())
-        if (strength < 0.005f && title < 0.005f && raised < 0.005f) return false
+        if (strength < 0.005f && title < 0.005f && raised < 0.005f && field.halo < 0.005f) return false
         val k = if (Ear.hears) react else 0f
         val foot = size.height - lift
         if (seen[0] != time || seen[1] != tick.toFloat()) {
@@ -266,7 +281,7 @@ fun Glow(mood: Mood, playing: Boolean, modifier: Modifier = Modifier, edge: Floa
         }
         lights.voice = field.voice * strength.coerceAtMost(1f)
         lights.edge = shine; lights.pool = well; lights.power = strong
-        lights.bend = bend; lights.foot = foot; lights.head = title; lights.raise = raised; lights.dots = many
+        lights.bend = bend; lights.foot = foot; lights.head = title; lights.raise = raised; lights.dots = many; lights.aura = au
         lights.tint = tint[0]
         for (s in arrayOf(shader, line)) {
             s.setFloatUniform("flow", flow)
@@ -285,6 +300,9 @@ fun Glow(mood: Mood, playing: Boolean, modifier: Modifier = Modifier, edge: Floa
             s.setFloatUniform("base", base)
             s.setFloatUniform("edge", shine)
             s.setFloatUniform("pool", well)
+            s.setFloatUniform("aura", au)
+            s.setFloatUniform("halo", field.halo)
+            s.setFloatUniform("haloAt", field.haloAt.left - field.origin.x, field.haloAt.top - field.origin.y, field.haloAt.right - field.origin.x, field.haloAt.bottom - field.origin.y)
             s.setFloatUniform("power", strong)
             s.setFloatUniform("faint", faint)
             s.setColorUniform("a", tint[0])

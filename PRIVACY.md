@@ -1,6 +1,6 @@
 # AOLyrics Privacy Policy
 
-Last updated: 13 December 2026
+Last updated: 14 December 2026
 
 I made AOLyrics because I wanted to see the lyrics on my lock screen while music
 plays. There is no account, no ads and no tracking. I don't have a server and I
@@ -13,6 +13,9 @@ LyricsPlus (lyricsplus.binimum.org) and, if needed, to LRCLIB (lrclib.net).
 
 If animated covers are on, it sends the title and artist to artwork.boidu.dev and
 downloads the video from Apple.
+
+If you tap Buy a coffee, the app opens buymeacoffee.com/riiickv in your browser.
+Nothing else is sent with it.
 
 Their servers see your IP address, the same as visiting any website. I don't run
 these services.

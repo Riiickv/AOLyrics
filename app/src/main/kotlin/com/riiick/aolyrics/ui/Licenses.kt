@@ -29,6 +29,7 @@ internal fun LicensesScreen(back: () -> Unit) {
     fun text(file: String) = context.assets.open(file).bufferedReader().readText().split(Regex("\\R\\s*\\R")).map { it.trim().replace(Regex("\\s*\\R\\s*"), " ") }.filter { it.isNotEmpty() }
     val font = remember { text("flex-OFL.txt") }
     val apache = remember { text("apache-2.0.txt") }
+    val ipadic = remember { text("ipadic-NOTICE.txt") }
     BackHandler(onBack = back)
     @Composable fun say(text: String) = Txt(text, Flex.text(14, 450, c.muted), Modifier.padding(horizontal = 8.dp), lines = 200)
     Box(Modifier.fillMaxSize()) {
@@ -43,6 +44,11 @@ internal fun LicensesScreen(back: () -> Unit) {
                     say("Copyright The Android Open Source Project. Copyright JetBrains s.r.o. and Kotlin contributors. The Material shapes come from AndroidX and were only changed to be used outside of it.")
                     apache.forEach { say(it) }
                 }
+                Fold("Kuromoji", "Apache License 2.0") {
+                    say("Copyright 2010-2018 Atilika Inc. and contributors. Used without changes to read Japanese lyrics.")
+                    apache.forEach { say(it) }
+                }
+                Fold("IPADIC dictionary", "NAIST and ICOT notice") { ipadic.forEach { say(it.removePrefix("#").trim()) } }
                 Chip("Back", false, Modifier.fillMaxWidth().padding(top = 8.dp), height = 60.dp, onClick = back)
             }
         }

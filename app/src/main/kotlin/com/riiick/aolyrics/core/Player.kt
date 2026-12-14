@@ -73,7 +73,7 @@ object Player {
         }
         if (!BuildConfig.LRCLIB_ONLY) scope.launch {
             val films = Film(context)
-            combine(track, Store.look.map { it.film }.distinctUntilChanged()) { t, on -> t.takeIf { on } }.distinctUntilChanged().collectLatest { t ->
+            combine(track, Store.look.map { it.film || it.aodCover != Backdrop.NONE && it.aodFilm }.distinctUntilChanged()) { t, on -> t.takeIf { on } }.distinctUntilChanged().collectLatest { t ->
                 film.value = null
                 if (t != null) film.value = films.find(t)
             }

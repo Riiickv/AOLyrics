@@ -411,8 +411,12 @@ fun Fold(title: String, about: String = "", modifier: Modifier = Modifier, conte
             }
             Box(Modifier.graphicsLayer { rotationZ = 180f * t }) { GlyphIcon(Glyph.DOWN, c.muted) }
         }
-        AnimatedVisibility(open, enter = expandVertically(spring(0.85f, 420f)) + fadeIn(tween(200)), exit = shrinkVertically(spring(1f, 520f)) + fadeOut(tween(120))) {
-            CompositionLocalProvider(LocalBoxed provides true) { Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), content = content) }
+        AnimatedVisibility(open, enter = expandVertically(spring(0.85f, 420f), Alignment.Top), exit = shrinkVertically(spring(1f, 520f), Alignment.Top)) {
+            CompositionLocalProvider(LocalBoxed provides true) { Column(Modifier.graphicsLayer {
+                val r = (1f - t).coerceIn(0f, 1f) * 14.dp.toPx()
+                alpha = t.coerceIn(0f, 1f)
+                renderEffect = if (r > 0.5f) androidx.compose.ui.graphics.BlurEffect(r, r) else null
+            }.padding(start = 10.dp, end = 10.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), content = content) }
         }
     }
 }

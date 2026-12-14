@@ -59,7 +59,10 @@ static jint weave(JNIEnv *env, jobject self, jfloatArray numbers, jfloatArray wa
     for (int k = 0; k < 3; k++) amp[k] = N;
     for (int k = 0; k < 3; k++) broad[k] = N;
     for (int k = 0; k < 6; k++) base[k] = N;
+    const float aura = N;
+    const float halo = N, hx0 = N, hy0 = N, hx1 = N, hy1 = N;
 #undef N
+    const float auraX = voiceX + voiceY > 1.f ? voiceX : w * .5f, auraY = voiceX + voiceY > 1.f ? voiceY : height * .45f;
     const int n = columns * rows;
     const float block = DARK * unit, cell = CELL * unit, row = cell * .5f, tall = rows * row, zone = ZONE * unit;
     const int wideIn = (int) (w / block) + 2, tallIn = (int) (hi(foot, 0.f) / block) + 2;
@@ -99,7 +102,9 @@ static jint weave(JNIEnv *env, jobject self, jfloatArray numbers, jfloatArray wa
     float l2 = (pool * .85f * across[5][ix] * down[5][iy] + rim * (.02f + .95f * across[2][ix] * down[2][iy])) * power; \
     if (raise > 0.f) { const float back = raise * .6f * bell((foot - (y)) / (46.f * unit)) * power; l0 += back * (1.f - (x) / w); l1 += back * (x) / w; } \
     if (head > 0.f) { const float t = head * .34f * across[6][ix] * down[6][iy]; l0 += t * .75f; l1 += t * .35f; } \
-    if (voice > .02f) { const float t = voice * .5f * across[7][ix] * down[7][iy] * lo((l0 + l1 + l2) * 3.f, 1.f); l0 += t * .6f; l1 += t * .4f; }
+    if (voice > .02f) { const float t = voice * .5f * across[7][ix] * down[7][iy] * lo((l0 + l1 + l2) * 3.f, 1.f); l0 += t * .6f; l1 += t * .4f; } \
+    if (aura > 0.f) { const float ux = ((x) - auraX) / (w * .5f), uy = ((y) - auraY) / (170.f * unit); const float t = aura * 1.1f * bell(2.f * (ux * ux + uy * uy)) * power; l0 += t * amp[0]; l1 += t * amp[1]; l2 += t * amp[2]; } \
+    if (halo > 0.f) { const float qx = hi(hi(hx0 - (x), (x) - hx1), 0.f), qy = hi(hi(hy0 - (y), (y) - hy1), 0.f); const float t = halo * .8f * (1.f + .8f * beat) * bell((qx * qx + qy * qy) / (6000.f * unit * unit * (1.f + .6f * beat))); l0 += t * .5f; l1 += t * .3f; l2 += t * .2f; }
 
 #define SEEN .075f
     for (int j = 0; j < tallIn; j++) for (int k = 0; k < wideIn; k++) {
