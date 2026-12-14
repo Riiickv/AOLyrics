@@ -1,6 +1,6 @@
 # AOLyrics
 
-Synced lyrics on your lock screen while music plays. Works with a lot of music apps but needs Android 13 or newer.
+Synced lyrics on your lock screen while music plays. Fancy and heavily customizable inspired by the Neural Expensive design language. Works with a lot of music apps but needs Android 13 or newer.
 
 There are two versions. The [Play Store](https://play.google.com/store/apps/details?id=com.riiick.aolyrics) variant only has the lyrics from LRCLIB and they might be imprecise at times. The variant in Releases instead has animated covers and better lyrics from LyricsPlus.
 
