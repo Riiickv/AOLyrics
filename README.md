@@ -2,7 +2,7 @@
 
 Synced lyrics on your lock screen while music plays. Works with a lot of music apps but needs Android 13 or newer.
 
-There are two versions. The Play Store one only has the lyrics from LRCLIB and they might be imprecise at times. The one in Releases instead has animated covers and better lyrics from LyricsPlus.
+There are two versions. The [Play Store](https://play.google.com/store/apps/details?id=com.riiick.aolyrics) one only has the lyrics from LRCLIB and they might be imprecise at times. The one in Releases instead has animated covers and better lyrics from LyricsPlus.
 
 Credits: Google Sans Flex (OFL), Material shapes from AndroidX and Kuromoji with the IPADIC dictionary (both Apache 2.0). I put their licences in app/src/main/assets.
 
