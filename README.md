@@ -14,7 +14,8 @@ Build types:
 - `release` - notification access, follows every player.
 - `share` - the same without the notification listener; finds players through
   their media sessions.
-- `store` - the Play Store build.
+- `store` - the Play Store build. LRCLIB is its only lyrics source and it has
+  no animated covers: `app/src/store` replaces the code in `app/src/full`.
 
 `-PlrclibOnly=true` builds with LRCLIB as the only lyrics source and without
 animated covers.

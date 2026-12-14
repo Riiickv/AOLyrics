@@ -56,8 +56,13 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += "release"
             buildConfigField("boolean", "STORE", "true")
+            buildConfigField("boolean", "LRCLIB_ONLY", "true")
             signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
+    }
+
+    sourceSets {
+        listOf("debug", "release", "share").forEach { getByName(it).kotlin.directories += "src/full/kotlin" }
     }
 
     androidResources { noCompress += "ttf" }

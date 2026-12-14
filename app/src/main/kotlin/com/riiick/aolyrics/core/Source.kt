@@ -26,7 +26,7 @@ class Source(context: Context) {
         val file = File(dir, hash("${track.title}|${track.artist}|${track.duration / 2000}|$latin|3"))
         runCatching { if (file.exists()) return@withContext read(JSONObject(file.readText()), track, latin, guess) ?: Found.None }
         val record = try {
-            val word = if (BuildConfig.LRCLIB_ONLY) null else runCatching { plus(track) }.getOrNull()
+            val word = if (BuildConfig.LRCLIB_ONLY) null else runCatching { Plus.get(track) }.getOrNull()
             val kept = word?.takeIf { latin && good(it, track, false) }
             word?.takeIf { good(it, track, latin) } ?: fetch(track, latin).let { f -> if (kept != null && (f == null || !isLatin(f.optString("syncedLyrics")))) kept else f }
         } catch (e: Exception) {
@@ -35,13 +35,6 @@ class Source(context: Context) {
         val found = read(record, track, latin, guess) ?: return@withContext Found.None
         runCatching { file.writeText(record.toString()); trim() }
         found
-    }
-
-    private fun plus(track: Track): JSONObject? {
-        val uri = Uri.parse("https://lyricsplus.binimum.org/v2/lyrics/get").buildUpon()
-            .appendQueryParameter("title", clean(track.title)).appendQueryParameter("artist", first(track.artist))
-        if (track.duration in 1..3_600_000) uri.appendQueryParameter("duration", "${track.duration / 1000}")
-        return Web.text(uri.build().toString())?.let(::JSONObject)
     }
 
     private fun good(o: JSONObject, track: Track, latin: Boolean): Boolean {

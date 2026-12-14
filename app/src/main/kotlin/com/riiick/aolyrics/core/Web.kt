@@ -25,7 +25,7 @@ object Web {
         try {
             c.connectTimeout = 10_000
             c.readTimeout = 15_000
-            c.setRequestProperty("User-Agent", "AOLyrics")
+            c.setRequestProperty("User-Agent", "AOLyrics ${com.riiick.aolyrics.BuildConfig.VERSION_NAME} (https://github.com/Riiickv/AOLyrics)")
             return read(c)
         } finally {
             c.disconnect()
