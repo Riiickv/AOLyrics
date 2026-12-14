@@ -52,6 +52,12 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += "release"
         }
+        create("github") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".git"
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
+        }
         create("store") {
             initWith(getByName("release"))
             matchingFallbacks += "release"
@@ -62,7 +68,7 @@ android {
     }
 
     sourceSets {
-        listOf("debug", "release", "share").forEach { getByName(it).kotlin.directories += "src/full/kotlin" }
+        listOf("debug", "release", "share", "github").forEach { getByName(it).kotlin.directories += "src/full/kotlin" }
     }
 
     androidResources { noCompress += "ttf" }
