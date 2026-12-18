@@ -442,7 +442,7 @@ fun SettingsScreen() {
         }
         Chip("Privacy policy", false, Modifier.fillMaxWidth(), height = 60.dp) { policy = true }
         Chip("Licenses", false, Modifier.fillMaxWidth(), height = 60.dp) { licenses = true }
-        Txt("AOLyrics ${com.riiick.aolyrics.BuildConfig.VERSION_NAME}", Flex.text(14, 500, c.muted), Modifier.fillMaxWidth().padding(top = 18.dp), align = TextAlign.Center)
+        Txt("AOLyrics ${com.riiick.aolyrics.BuildConfig.VERSION_NAME}${if (com.riiick.aolyrics.BuildConfig.UPDATES) " · GitHub" else ""}", Flex.text(14, 500, c.muted), Modifier.fillMaxWidth().padding(top = 18.dp), align = TextAlign.Center)
     } }
     PageTitle("Settings", scroll, bar)
     Logo(Modifier.align(Alignment.TopEnd).padding(top = bar + 22.dp, end = 16.dp))
