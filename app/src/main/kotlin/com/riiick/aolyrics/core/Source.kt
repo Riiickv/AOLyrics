@@ -4,7 +4,12 @@ import com.riiick.aolyrics.BuildConfig
 import android.content.Context
 import android.icu.text.Transliterator
 import android.net.Uri
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,20 +26,35 @@ sealed interface Found {
 
 class Source(context: Context) {
     private val dir = File(context.cacheDir, "lyrics").apply { mkdirs() }
+    private val away = CoroutineScope(Dispatchers.IO)
 
     suspend fun find(track: Track, latin: Boolean, guess: Boolean): Found = withContext(Dispatchers.IO) {
         val file = File(dir, hash("${track.title}|${track.artist}|${track.duration / 2000}|$latin|3"))
-        runCatching { if (file.exists()) return@withContext read(JSONObject(file.readText()), track, latin, guess) ?: Found.None }
+        runCatching { if (file.exists()) return@withContext read(JSONObject(file.readText().also { file.setLastModified(System.currentTimeMillis()) }), track, latin, guess) ?: Found.None }
         val record = try {
-            val word = if (BuildConfig.LRCLIB_ONLY) null else runCatching { Plus.get(track) }.getOrNull()
-            val kept = word?.takeIf { latin && good(it, track, false) }
-            word?.takeIf { good(it, track, latin) } ?: fetch(track, latin).let { f -> if (kept != null && (f == null || !isLatin(f.optString("syncedLyrics")))) kept else f }
+            pick(track, latin, file)
         } catch (e: Exception) {
             return@withContext Found.Offline
         } ?: return@withContext Found.None
         val found = read(record, track, latin, guess) ?: return@withContext Found.None
         runCatching { file.writeText(record.toString()); trim() }
         found
+    }
+
+    private suspend fun pick(track: Track, latin: Boolean, file: File): JSONObject? {
+        val plus: Deferred<JSONObject?>? = if (BuildConfig.LRCLIB_ONLY) null else away.async { runCatching { Plus.get(track) }.getOrNull() }
+        val lrc = away.async { runCatching { fetch(track, latin) } }
+        var word = plus?.let { withTimeoutOrNull(4_000) { it.await() } }
+        if (word != null && good(word, track, latin)) return word
+        val f = lrc.await()
+        if (word == null && plus != null) {
+            if (f.getOrNull() == null) word = plus.await()
+            else away.launch { plus.await()?.takeIf { good(it, track, latin) }?.let { runCatching { file.writeText(it.toString()) } } }
+        }
+        if (word != null && good(word, track, latin)) return word
+        val kept = word?.takeIf { latin && good(it, track, false) }
+        val g = f.getOrElse { if (kept == null) throw it else null }
+        return if (kept != null && (g == null || !isLatin(g.optString("syncedLyrics")))) kept else g
     }
 
     private fun good(o: JSONObject, track: Track, latin: Boolean): Boolean {
@@ -93,7 +113,9 @@ class Source(context: Context) {
     }
 
     private fun trim() {
-        dir.listFiles()?.takeIf { it.size > 400 }?.sortedBy { it.lastModified() }?.take(100)?.forEach { it.delete() }
+        val old = System.currentTimeMillis() - 30 * 86_400_000L
+        val files = dir.listFiles()?.sortedByDescending { it.lastModified() } ?: return
+        files.forEachIndexed { i, it -> if (i >= 400 || it.lastModified() < old) it.delete() }
     }
 
     private fun hash(s: String) = MessageDigest.getInstance("SHA-1").digest(s.lowercase().toByteArray()).joinToString("") { "%02x".format(it) }

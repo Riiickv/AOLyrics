@@ -17,7 +17,7 @@ android {
         minSdk { version = release(33) }
         targetSdk { version = release(36) }
         versionCode = (findProperty("appCode") as String?)?.toInt() ?: 1
-        versionName = "1.0.0"
+        versionName = "1.0.5"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         buildConfigField("boolean", "STORE", "false")
         buildConfigField("boolean", "UPDATES", "false")

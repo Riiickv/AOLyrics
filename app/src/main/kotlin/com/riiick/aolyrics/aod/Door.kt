@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -42,6 +43,9 @@ class Door(private val context: Context) {
 
     init {
         context.registerReceiver(screen, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) })
+        scope.launch {
+            Player.beat.map { it.playing }.distinctUntilChanged().collectLatest { if (!it) { delay(5 * 60_000L); Stay.match(context) } else if (Store.look.value.detect) Stay.match(context) }
+        }
         scope.launch {
             Player.beat.map { it.playing }.distinctUntilChanged().collect { if (it && Aod.waiting && !context.getSystemService(PowerManager::class.java).isInteractive) { Aod.waiting = false; open() } }
         }

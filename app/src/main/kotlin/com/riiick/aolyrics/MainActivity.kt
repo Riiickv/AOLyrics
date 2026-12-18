@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
                     val front = place == Place.NOW
                     val look by Store.look.collectAsStateWithLifecycle()
                     BackdropLayer(front, beat.playing)
-                    LaunchedEffect(look.aod) { Stay.match(applicationContext) }
+                    LaunchedEffect(look.aod, look.detect) { Stay.match(applicationContext) }
                     val shines = look.shine == Shine.ALWAYS || look.shine == Shine.MUSIC && beat.playing
                     Pulse(beat.playing || look.shine == Shine.ALWAYS || LocalSheets.current.up && look.shine != Shine.OFF, fast = look.sync && shines)
                     val thumps = look.haptics && front && beat.playing

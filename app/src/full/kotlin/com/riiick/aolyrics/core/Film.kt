@@ -21,6 +21,8 @@ class Film(context: Context) {
             val url = search(track)
             if (url == null) { none.delete(); none.createNewFile(); return@runCatching null }
             if (!Web.file(url, file, 14_000_000)) return@runCatching null
+            val old = System.currentTimeMillis() - 30 * 86_400_000L
+            dir.listFiles()?.filter { it.lastModified() < old }?.forEach { it.delete() }
             dir.listFiles()?.filter { it.extension == "mp4" }?.sortedByDescending { it.lastModified() }?.drop(20)?.forEach { it.delete() }
             file
         }.getOrNull()

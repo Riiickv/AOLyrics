@@ -8,7 +8,6 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-permission android:name="com.android.permission.GET_INSTALLED_APPS" />
 
@@ -92,6 +91,7 @@
             android:theme="@style/Theme.Aod"
             android:turnScreenOn="true" />
 
+
         <service
             android:name=".aod.Stay"
             android:exported="false"
@@ -100,15 +100,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Opens the lyrics when the screen goes off while music plays." />
         </service>
-        <receiver
-            android:name=".aod.Awake"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-
         <service
             android:name=".aod.Listener"
             android:exported="true"

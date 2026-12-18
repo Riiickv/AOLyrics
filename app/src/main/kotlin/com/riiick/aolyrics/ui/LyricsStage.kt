@@ -123,7 +123,7 @@ fun Tint.ends(mood: Mood): Pair<Int, Int> = when (kind) {
     TintKind.OWN -> C.HSVToColor(floatArrayOf(from, strength, 1f)) to C.HSVToColor(floatArrayOf(to, strength, 1f))
 }
 
-private class Painter(val lines: List<Line>, val look: Look, val width: Float, val px: Float, val gap: Float, val shade: Boolean) {
+private class Painter(val lines: List<Line>, val look: Look, val width: Float, val px: Float, val gap: Float, val shade: Boolean, val flat: Boolean) {
     private val laid = HashMap<Int, Laid>()
     private val rtl = BooleanArray(lines.size) { i -> lines[i].text.firstOrNull { it.isLetter() }?.let { Character.getDirectionality(it) in 1..2 } ?: false }
     val centres = HashMap<Int, Pair<Float, Float>>()
@@ -299,6 +299,7 @@ private class Painter(val lines: List<Line>, val look: Look, val width: Float, v
         val reach = look.lines / 2
         val d = abs(place)
         val shut = when {
+            flat -> if (d <= 2f) 1f else 0f
             d <= 1f -> if (reach >= 1) 1f else (1f - d * 1.6f).coerceAtLeast(0f)
             reach >= 2 && d <= 2f -> mix(1f, 0.5f, d - 1f)
             reach >= 2 -> (0.5f * (3f - d)).coerceAtLeast(0f)
@@ -936,8 +937,8 @@ fun LyricsStage(
             ),
     ) {
         val now = frame
-        val painter = holder[0]?.takeIf { it.lines === lines && it.look == look && it.width == size.width && it.shade == shade }
-            ?: Painter(lines, look, size.width, density.density * density.fontScale, density.density * 14, shade).also { holder[0] = it }
+        val painter = holder[0]?.takeIf { it.lines === lines && it.look == look && it.width == size.width && it.shade == shade && it.flat == !follow }
+            ?: Painter(lines, look, size.width, density.density * density.fontScale, density.density * 14, shade, !follow).also { holder[0] = it }
         val at = clock() + look.offset
         drawIntoCanvas { painter.draw(it.nativeCanvas, size.height, mood, { across, word -> head(now, across, word) }, open, at) { across -> pose(now, across) } }
 if (!boxed && follow) {

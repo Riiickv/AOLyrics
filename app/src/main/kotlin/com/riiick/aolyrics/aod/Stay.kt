@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import com.riiick.aolyrics.R
+import android.util.Log
 import com.riiick.aolyrics.core.Near
+import com.riiick.aolyrics.core.Player
 import com.riiick.aolyrics.core.Store
 
 class Stay : Service() {
@@ -23,15 +25,16 @@ class Stay : Service() {
         manager.createNotificationChannel(NotificationChannel("stay", "Lock screen lyrics", NotificationManager.IMPORTANCE_MIN))
         val note = Notification.Builder(this, "stay").setSmallIcon(R.drawable.ic_mark).setContentTitle("Lock screen lyrics on").build()
         runCatching { startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) }.onFailure { stopSelf(); return START_NOT_STICKY }
-        if (!Store.look.value.aod) { stopSelf(); return START_NOT_STICKY }
+        if (!Store.look.value.aod || !Near.on && !Player.beat.value.playing) { stopSelf(); return START_NOT_STICKY }
         if (Near.on && door == null) door = Door(this)
         return START_STICKY
     }
 
     companion object {
         fun match(context: Context) {
+            val want = Store.look.value.aod && (context.resources.getBoolean(R.bool.near) || Player.beat.value.playing)
             val intent = Intent(context, Stay::class.java)
-            runCatching { if (Store.look.value.aod) context.startForegroundService(intent) else context.stopService(intent) }
+            runCatching { if (want) context.startForegroundService(intent) else context.stopService(intent) }.onFailure { Log.w("AOLyrics", "stay $want", it) }
         }
     }
 }

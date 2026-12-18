@@ -140,8 +140,9 @@ fun SongLyrics(look: Look, mood: Mood, modifier: Modifier = Modifier, onSeek: ((
     val track by Player.track.collectAsStateWithLifecycle()
     val beat by Player.beat.collectAsStateWithLifecycle()
     val synced = found as? Found.Synced
-    val title = remember(track) {
-        track?.let { t -> listOf(t.title, t.artist).map { Line(0, 0, Lyrics.split(it)) } } ?: listOf(Line(0, 0, Lyrics.split("Play something")))
+    val none = found == Found.None
+    val title = remember(track, none) {
+        track?.let { t -> (listOf(t.title, t.artist) + listOfNotNull("No lyrics".takeIf { none })).map { Line(0, 0, Lyrics.split(it)) } } ?: listOf(Line(0, 0, Lyrics.split("Play something")))
     }
     Crossfade(synced?.lines ?: title, modifier, tween(420), label = "song") { lines ->
         LyricsStage(
@@ -341,6 +342,7 @@ fun SettingsScreen() {
         Tile("Show lyrics on lock screen", look.aod && may, Modifier.fillMaxWidth(), if (look.aod && !may) "AOLyrics has to be selected in \"Display over other apps\"" else "") {
             if (look.aod && !may) runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)) } else Store.set { it.copy(aod = !it.aod) }
         }
+        if (look.aod && !Near.on) Tile("Auto detect media", look.detect, Modifier.fillMaxWidth()) { Store.set { it.copy(detect = !it.detect) } }
         if (Maker.xiaomi && look.aod) Chip("Xiaomi permissions", false, Modifier.fillMaxWidth(), height = 60.dp) { Maker.open(context) }
         Fold("What to show", listOfNotNull("Clock".takeIf { look.clock }, "song info".takeIf { look.song }, "player".takeIf { look.controls }).joinToString(", ").replaceFirstChar { it.uppercase() }.ifEmpty { "Lyrics only" }) {
             Tile("Clock", look.clock, Modifier.fillMaxWidth()) { Store.set { it.copy(clock = !it.clock) } }
