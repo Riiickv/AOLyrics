@@ -437,7 +437,7 @@ fun SettingsScreen() {
         if (com.riiick.aolyrics.BuildConfig.UPDATES) {
             val release by com.riiick.aolyrics.core.Updates.found.collectAsStateWithLifecycle()
             val context = LocalContext.current
-            Tile("Check for updates", look.updates, Modifier.fillMaxWidth(), "Once a day, on GitHub") { Store.set { it.copy(updates = !it.updates) } }
+            Tile("Check for updates", look.updates, Modifier.fillMaxWidth(), "On GitHub, when the app opens") { Store.set { it.copy(updates = !it.updates) } }
             release?.let { r -> Chip("Download ${r.version}", true, Modifier.fillMaxWidth(), height = 60.dp) { download(context, r) } }
         }
         Chip("Privacy policy", false, Modifier.fillMaxWidth(), height = 60.dp) { policy = true }

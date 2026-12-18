@@ -21,7 +21,6 @@ object Updates {
         val kept = prefs.getString("version", null)?.let { v -> Release(v, prefs.getString("url", PAGE) ?: PAGE) }?.takeIf { newer(it.version) }
         found.value = kept
         val now = System.currentTimeMillis()
-        if (now - prefs.getLong("at", 0) < 86_400_000L) return@withContext
         val o = runCatching { Web.text(API)?.let(::JSONObject) }.getOrNull() ?: return@withContext
         val release = Release(o.optString("tag_name").removePrefix("v"), o.optString("html_url")).takeIf { it.url.startsWith(PAGE) && newer(it.version) }
         prefs.edit().putLong("at", now).putString("version", release?.version).putString("url", release?.url).apply()

@@ -18,6 +18,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -130,7 +131,7 @@ class MainActivity : ComponentActivity() {
                     }
                     Dock(place, Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = 1f - 0.8f * calm; renderEffect = if (calm > 0.01f) androidx.compose.ui.graphics.BlurEffect(14.dp.toPx() * calm, 14.dp.toPx() * calm) else null }.navigationBarsPadding().padding(bottom = 12.dp)) { name = it.name }
                     UpdateNotice()
-                    LaunchedEffect(look.updates) { Updates.check(applicationContext) }
+                    LaunchedEffect(look.updates) { repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { Updates.check(applicationContext) } }
                     SheetHost()
                 }
             }
