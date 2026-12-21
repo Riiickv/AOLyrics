@@ -1,5 +1,6 @@
 package com.riiick.aolyrics.ui
 
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
 import android.view.HapticFeedbackConstants
@@ -43,10 +44,11 @@ private const val COFFEE = "https://buymeacoffee.com/riiickv"
 fun Logo(modifier: Modifier = Modifier) {
     val c = LocalColours.current
     val sheets = LocalSheets.current
+    val named = stringResource(R.string.support)
     val hold = rememberHold()
     Box(
         modifier.press(0.88f, light = hold) { sheets.dialog { Support() } }.ground(c.panel, 26.dp, hold, c.accent).padding(horizontal = 14.dp, vertical = 12.dp)
-            .semantics { contentDescription = "Support me" },
+            .semantics { contentDescription = named },
         contentAlignment = Alignment.Center,
     ) { Image(painterResource(R.drawable.logo), null, Modifier.size(32.dp, 24.dp), colorFilter = ColorFilter.tint(c.accent)) }
 }
@@ -79,11 +81,11 @@ private fun Support() {
         Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
     ) {
         Image(painterResource(R.drawable.logo), null, Modifier.padding(top = 4.dp, bottom = 4.dp).size(96.dp, 72.dp), colorFilter = ColorFilter.tint(c.accent))
-        Txt("Support me!", Flex.text(28, 750, c.ink), align = TextAlign.Center)
-        Txt("AOLyrics is free and has no ads. If you like it and would like to support my project, here's how!", Flex.text(16, 450, c.muted), Modifier.padding(horizontal = 8.dp), align = TextAlign.Center, lines = 5)
+        Txt(stringResource(R.string.support), Flex.text(28, 750, c.ink), align = TextAlign.Center)
+        Txt(stringResource(R.string.support_about), Flex.text(16, 450, c.muted), Modifier.padding(horizontal = 8.dp), align = TextAlign.Center, lines = 5)
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
-            Chip("Maybe later", false, Modifier.weight(1f), height = 58.dp) { if (!going) sheets.hide() }
-            Chip("Buy a coffee", true, Modifier.weight(1f).onGloballyPositioned { button = it.boundsInRoot() }, height = 58.dp) {
+            Chip(stringResource(R.string.maybe_later), false, Modifier.weight(1f), height = 58.dp) { if (!going) sheets.hide() }
+            Chip(stringResource(R.string.coffee), true, Modifier.weight(1f).onGloballyPositioned { button = it.boundsInRoot() }, height = 58.dp) {
                 if (going) return@Chip
                 going = true
                 view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)

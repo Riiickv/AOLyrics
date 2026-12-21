@@ -22,8 +22,8 @@ class Stay : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("stay", "Lock screen lyrics", NotificationManager.IMPORTANCE_MIN))
-        val note = Notification.Builder(this, "stay").setSmallIcon(R.drawable.ic_mark).setContentTitle("Lock screen lyrics on").build()
+        manager.createNotificationChannel(NotificationChannel("stay", getString(R.string.stay_channel), NotificationManager.IMPORTANCE_MIN))
+        val note = Notification.Builder(this, "stay").setSmallIcon(R.drawable.ic_mark).setContentTitle(getString(R.string.stay_title)).build()
         runCatching { startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) }.onFailure { stopSelf(); return START_NOT_STICKY }
         if (!Store.look.value.aod || !Near.on && !Player.beat.value.playing) { stopSelf(); return START_NOT_STICKY }
         if (Near.on && door == null) door = Door(this)

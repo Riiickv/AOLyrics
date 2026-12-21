@@ -1,5 +1,7 @@
 package com.riiick.aolyrics.ui
 
+import com.riiick.aolyrics.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,7 +100,7 @@ fun NumberPad(label: String, value: Float, range: ClosedFloatingPointRange<Float
 private fun RowScope.Key(k: Char, share: Float = 1f, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = LocalColours.current
     val enter = k == '='
-    val name = when (k) { '<' -> "Delete"; '-' -> "Minus"; '.' -> "Decimal point"; '=' -> "Done"; else -> "$k" }
+    val name = when (k) { '<' -> stringResource(R.string.delete); '-' -> stringResource(R.string.minus); '.' -> stringResource(R.string.decimal); '=' -> stringResource(R.string.done); else -> "$k" }
     LightButton(name, Modifier.weight(share).height(58.dp), if (enter) c.accent else c.panel, onHold, onClick) { held ->
         val ink = if (enter) c.onAccent else c.ink
         Box(Modifier.graphicsLayer { val s = 1f + 0.16f * held(); scaleX = s; scaleY = s }) {

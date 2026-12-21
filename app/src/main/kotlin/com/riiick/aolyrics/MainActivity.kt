@@ -1,5 +1,7 @@
 package com.riiick.aolyrics
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Brush
@@ -109,6 +111,7 @@ class MainActivity : ComponentActivity() {
                     val calm by androidx.compose.animation.core.animateFloatAsState(if (asking) 1f else 0f, tween(if (asking) 450 else 380), label = "calm")
                     Glow(mood, shines, lit = look.shine != Shine.OFF, level = look.shineLevel * (if (front) 1.35f else 0.8f), hush = calm, react = if (look.sync) look.react else 0f, edge = if (front) 1f else 0.7f, pool = if (front) 1f else 0.5f, dots = if (front) 1.2f else 0.7f)
                     val field = LocalField.current
+                    val tabs = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
                     AnimatedContent(
                         place,
                         Modifier.graphicsLayer { alpha = 1f - 0.8f * calm; renderEffect = if (calm > 0.01f) androidx.compose.ui.graphics.BlurEffect(14.dp.toPx() * calm, 14.dp.toPx() * calm) else null; compositingStrategy = if (field.lift > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }.drawWithContent {
@@ -123,40 +126,43 @@ class MainActivity : ComponentActivity() {
                         },
                         label = "place",
                     ) {
-                        when (it) {
-                            Place.NOW -> NowScreen(setup(lost, look.asked, look.aod))
-                            Place.TYPE -> TypeScreen()
-                            Place.SETTINGS -> SettingsScreen()
+                        tabs.SaveableStateProvider(it.name) {
+                            when (it) {
+                                Place.NOW -> NowScreen(setup(lost, look.asked, look.aod))
+                                Place.TYPE -> TypeScreen()
+                                Place.SETTINGS -> SettingsScreen()
+                            }
                         }
                     }
                     Dock(place, Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = 1f - 0.8f * calm; renderEffect = if (calm > 0.01f) androidx.compose.ui.graphics.BlurEffect(14.dp.toPx() * calm, 14.dp.toPx() * calm) else null }.navigationBarsPadding().padding(bottom = 12.dp)) { name = it.name }
                     UpdateNotice()
-                    LaunchedEffect(look.updates) { repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { Updates.check(applicationContext) } }
+                    LaunchedEffect(Unit) { repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { Updates.check(applicationContext) } }
                     SheetHost()
                 }
             }
         }
     }
 
+    @Composable
     private fun setup(lost: Boolean, asked: Set<String>, aod: Boolean): Setup? = when {
         !Near.on && !canListen -> Setup(
-            "See what's playing",
-            "AOLyrics needs notification access to see what's playing." + if (tries > 0) GREY else "",
-            "Open settings",
+            stringResource(R.string.setup_listen),
+            stringResource(R.string.setup_listen_about) + if (tries > 0) "\n\n" + stringResource(R.string.grey) else "",
+            stringResource(R.string.setup_listen_go),
         ) { tries++; open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, listener.flattenToString())) }
-        hidden && "apps" !in asked -> Setup("Find your music apps", "AOLyrics needs to see which apps you have.", "Allow", { done("apps") }) { see.launch(Apps.SEE) }
+        hidden && "apps" !in asked -> Setup(stringResource(R.string.setup_apps), stringResource(R.string.setup_apps_about), stringResource(R.string.allow), { done("apps") }) { see.launch(Apps.SEE) }
         aod && !canOpen && "open" !in asked -> Setup(
-            "Lyrics on the lock screen",
-            "AOLyrics has to be selected in \"Display over other apps\" to work correctly." + if (tries > 0) GREY else "",
-            "Open the list", { done("open") },
+            stringResource(R.string.setup_lock),
+            stringResource(R.string.setup_lock_about) + if (tries > 0) "\n\n" + stringResource(R.string.grey) else "",
+            stringResource(R.string.setup_lock_go), { done("open") },
         ) { tries++; open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null))) }
         aod && canOpen && Maker.xiaomi && "maker" !in asked -> Setup(
-            "Lyrics on the lock screen",
-            "AOLyrics also needs \"Show on Lock screen\" and \"Open new windows while running in the background\", in Other permissions.",
-            "Open permissions", { done("maker") },
+            stringResource(R.string.setup_lock),
+            stringResource(R.string.setup_maker_about),
+            stringResource(R.string.setup_maker_go), { done("maker") },
         ) { done("maker"); Maker.open(this) }
         lost && "lost" !in asked -> packageManager.getLaunchIntentForPackage(Near.SPOTIFY)?.let {
-            Setup("Playing in Spotify?", "Turn on Device Broadcast Status in Spotify's settings.", "Open Spotify", { done("lost") }) { open(it) }
+            Setup(stringResource(R.string.setup_spotify), stringResource(R.string.setup_spotify_about), stringResource(R.string.setup_spotify_go), { done("lost") }) { open(it) }
         }
         else -> null
     }
@@ -180,5 +186,3 @@ class MainActivity : ComponentActivity() {
         Player.retry()
     }
 }
-
-private const val GREY = "\n\nIf it's greyed out: AOLyrics' app info, three dots, Allow restricted settings."

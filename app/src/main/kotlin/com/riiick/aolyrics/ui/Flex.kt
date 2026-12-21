@@ -9,7 +9,9 @@ import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily
 import android.text.TextPaint
 import android.util.LruCache
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.riiick.aolyrics.core.Mood
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontVariation
@@ -50,14 +52,14 @@ object Flex {
 
     fun paint(s: LineStyle) = paint(s.size, s.weight, s.width, s.round, s.slant)
 
-    private fun family(optical: Int, weight: Int, width: Int, round: Int): ComposeFamily =
-        families.getOrPut(((optical * 2000L + weight) * 200 + width) * 200 + round) {
+    private fun family(optical: Int, weight: Int, width: Int, round: Int, slant: Int = 0): ComposeFamily =
+        families.getOrPut((((optical * 2000L + weight) * 200 + width) * 200 + round) * 20 - slant) {
             ComposeFamily(
                 ComposeFont(
                     FILE, assets, FontWeight(weight),
                     variationSettings = FontVariation.Settings(
                         FontVariation.Setting("opsz", optical.toFloat()), FontVariation.Setting("wght", weight.toFloat()),
-                        FontVariation.Setting("wdth", width.toFloat()), FontVariation.Setting("ROND", round.toFloat()),
+                        FontVariation.Setting("wdth", width.toFloat()), FontVariation.Setting("ROND", round.toFloat()), FontVariation.Setting("slnt", slant.toFloat()),
                     ),
                 ),
             )
@@ -71,4 +73,16 @@ object Flex {
         fontSynthesis = FontSynthesis.None,
         letterSpacing = if (size >= 28) (-0.02).em else 0.em,
     )
+
+    fun text(s: LineStyle, mood: Mood): TextStyle {
+        val (from, to) = s.tint.ends(mood)
+        val base = TextStyle(
+            fontSize = s.size.sp,
+            fontFamily = family(s.size.roundToInt().coerceIn(6, 144), s.weight.roundToInt().coerceIn(1, 1000), s.width.roundToInt().coerceIn(25, 151), s.round.roundToInt().coerceIn(0, 100), s.slant.roundToInt().coerceIn(-10, 0)),
+            fontFeatureSettings = "'tnum' 1",
+            fontSynthesis = FontSynthesis.None,
+            letterSpacing = s.spacing.em,
+        )
+        return if (from == to) base.copy(color = Color(from).copy(alpha = s.alpha)) else base.copy(brush = Brush.horizontalGradient(listOf(Color(from), Color(to))), alpha = s.alpha)
+    }
 }

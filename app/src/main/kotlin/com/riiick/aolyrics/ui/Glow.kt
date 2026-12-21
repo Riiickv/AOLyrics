@@ -197,7 +197,7 @@ private fun along(way: Float, w: Float, h: Float, out: FloatArray, i: Int) {
 @Composable
 fun Glow(mood: Mood, playing: Boolean, modifier: Modifier = Modifier, edge: Float = 1f, pool: Float = 1f, dots: Float = 1f, aura: Float = 0f, level: Float = 1f, react: Float = 0f,  lit: Boolean = true,  faint: Float = 0f, hush: Float = 0f) {
     val insets = androidx.compose.ui.platform.LocalView.current.rootWindowInsets
-    val bend = insets?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT)?.radius?.toFloat()?.takeIf { it > 0f } ?: with(LocalDensity.current) { 46.dp.toPx() }
+    val bend = insets?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT)?.radius?.toFloat()?.takeIf { it > 0f }?.let { it * LocalDensity.current.density / LocalContext.current.resources.displayMetrics.density } ?: with(LocalDensity.current) { 46.dp.toPx() }
     val shader = remember { RuntimeShader(CODE) }
     val brush = remember { ShaderBrush(shader) }
     val three = remember(mood) { apart(mood) }

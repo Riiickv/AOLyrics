@@ -1,6 +1,15 @@
 package com.riiick.aolyrics.ui
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
+import com.riiick.aolyrics.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.CompositionLocalProvider
+import com.riiick.aolyrics.core.Bar
+import com.riiick.aolyrics.core.Store
+import com.riiick.aolyrics.core.Tempo
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.ui.semantics.stateDescription
@@ -10,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.AnimatedVisibility
@@ -30,7 +38,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -72,6 +79,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -124,8 +133,8 @@ fun Modifier.press(scaleTo: Float = 0.94f, source: MutableInteractionSource? = n
 }
 
 @Composable
-fun Txt(text: String, style: TextStyle, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start, lines: Int = 1) =
-    BasicText(text, modifier, style.copy(textAlign = align), maxLines = lines, overflow = TextOverflow.Ellipsis)
+fun Txt(text: String, style: TextStyle, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start, lines: Int = 1, least: Int = 0) =
+    BasicText(text, modifier, style.copy(textAlign = align), maxLines = lines, overflow = TextOverflow.Ellipsis, autoSize = if (least > 0) TextAutoSize.StepBased(least.sp, style.fontSize, 0.5.sp) else null)
 
 @Composable
 fun RollTxt(text: String, style: TextStyle, modifier: Modifier = Modifier, align: Alignment = Alignment.CenterStart) = AnimatedContent(
@@ -154,7 +163,7 @@ fun Modifier.soft(radius: Dp = 40.dp, blur: Dp = 13.dp, strength: Float = 0.92f,
 }
 
 @Composable
-fun Chip(label: String, on: Boolean, modifier: Modifier = Modifier, style: TextStyle? = null, height: Dp = 48.dp, onClick: () -> Unit) {
+fun Chip(label: String, on: Boolean, modifier: Modifier = Modifier, style: TextStyle? = null, height: Dp = 48.dp, side: Dp = 18.dp, onClick: () -> Unit) {
     val c = LocalColours.current
     val ground by animateColorAsState(if (on) c.accent else c.panel, tween(260), label = "ground")
     val ink by animateColorAsState(if (on) c.onAccent else c.ink, tween(260), label = "ink")
@@ -162,19 +171,27 @@ fun Chip(label: String, on: Boolean, modifier: Modifier = Modifier, style: TextS
     val hold = rememberHold()
     Box(
         modifier.press(0.97f, light = hold, onClick = onClick).height(height).ground(ground, radius, hold, c.accent)
-            .semantics { role = Role.RadioButton; selected = on }.padding(horizontal = 18.dp),
+            .semantics { role = Role.RadioButton; selected = on }.padding(horizontal = side),
         contentAlignment = Alignment.Center,
-    ) { Txt(label, (style ?: Flex.text(16, 600, ink)).copy(color = ink), align = TextAlign.Center) }
+    ) { Txt(label, (style ?: Flex.text(16, 600, ink)).copy(color = ink), align = TextAlign.Center, least = 9) }
 }
 
 @Composable
-fun <T> Chips(all: List<T>, on: T, name: (T) -> String, modifier: Modifier = Modifier, pick: (T) -> Unit) =
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        all.forEach { item ->
-            val share by animateFloatAsState(if (item == on) 1.25f else 1f, bouncy, label = "share")
-            Chip(name(item), item == on, Modifier.weight(share)) { pick(item) }
+fun <T> Chips(all: List<T>, on: T, name: @Composable (T) -> String, modifier: Modifier = Modifier, pick: (T) -> Unit) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    val names = all.map { name(it) }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = Flex.text(16, 600, Color.White)
+    val words = remember(names, density) { names.map { with(density) { measurer.measure(it, style, maxLines = 1).size.width.toDp().value } } }
+    val even = (maxWidth.value - 8f * (all.size - 1)) / (all.size + 0.25f)
+    val tight = words.max() + 22f > even
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        all.forEachIndexed { i, item ->
+            val share by animateFloatAsState(if (item != on) 1f else if (tight) 1.06f else 1.25f, bouncy, label = "share")
+            Chip(names[i], item == on, Modifier.weight(share * if (tight) words[i] + 24f else 1f), side = 10.dp) { pick(item) }
         }
     }
+}
 
 @Composable
 fun Tile(label: String, on: Boolean, modifier: Modifier = Modifier, about: String = "", size: Int = 18, onClick: () -> Unit) {
@@ -190,7 +207,7 @@ fun Tile(label: String, on: Boolean, modifier: Modifier = Modifier, about: Strin
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
-            Txt(label, Flex.text(size, if (on) 700 else 500, ink))
+            Txt(label, Flex.text(size, if (on) 700 else 500, ink), lines = 2)
             if (about.isNotEmpty()) Txt(about, Flex.text(14, 450, c.muted), lines = 3)
         }
         Canvas(Modifier.size(26.dp)) {
@@ -256,13 +273,14 @@ fun Slide(label: String, value: Float, range: ClosedFloatingPointRange<Float>, u
         Row(Modifier.fillMaxWidth().height(58.dp).padding(start = 30.dp, end = if (reset != null && kotlin.math.abs(value - reset) > span / steps / 2) 8.dp else 24.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             val one = LocalDensity.current.density
             val end = (29f + (width / one - 29f) * fill)
-            val pushed = if (end < 24f + word / one + 26f) end + 12f else 24f
+            val pushed = if (end < 24f + word / one + 26f && end + 12f + word / one < width / one - 100f) end + 12f else 24f
             val x by animateFloatAsState(pushed, spring(0.65f, 700f), label = "label")
             Txt(label, Flex.text(17, 600, c.ink), Modifier.graphicsLayer { translationX = (x - 30f) * density }.onSizeChanged { word = it.width })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt(number(value, decimals) + unit, Flex.text(17, 600, c.ink))
                 AnimatedVisibility(reset != null && kotlin.math.abs(value - reset) > span / steps / 2, enter = fadeIn(tween(160)) + expandHorizontally(spring(0.8f, 600f)), exit = fadeOut(tween(120)) + shrinkHorizontally(spring(0.9f, 600f))) {
-                    Box(Modifier.press(0.8f) { if (reset != null) change(reset) }.size(44.dp).semantics { role = Role.Button; contentDescription = "Reset" }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.RESET, c.accent, 21.dp) }
+                    val again = stringResource(R.string.reset)
+                    Box(Modifier.press(0.8f) { if (reset != null) change(reset) }.size(44.dp).semantics { role = Role.Button; contentDescription = again }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.RESET, c.accent, 21.dp) }
                 }
             }
         }
@@ -288,15 +306,18 @@ class Flower(val depth: Float, val petals: Int, val turn: Float) : Shape {
 }
 
 @Composable
-fun Scrubber(progress: () -> Float, playing: Boolean, modifier: Modifier = Modifier, onSeek: (Float) -> Unit) {
+fun Scrubber(progress: () -> Float, playing: Boolean, modifier: Modifier = Modifier, onSeek: (Float) -> Unit, look: Bar? = null) {
+    val b = look ?: Bar()
     val c = LocalColours.current
     val swell by animateFloatAsState(if (playing) 1f else 0f, spring(0.5f, 120f), label = "swell")
     val pulse = LocalPulse.current
+    val flow = remember { floatArrayOf(-1f, 0f, 60f, 3f, 40f) }
     var drag by remember { mutableFloatStateOf(-1f) }
     val thumb by animateFloatAsState(if (drag >= 0) 1f else 0f, bouncy, label = "thumb")
     val seek by rememberUpdatedState(onSeek)
+    val named = stringResource(R.string.position)
     Canvas(
-        modifier.height(44.dp).graphicsLayer().semantics { contentDescription = "Position"; role = Role.Button }
+        modifier.height(maxOf(44f, 24f * b.knob, 12f + 5f * b.thick + 14f * b.tall).dp).graphicsLayer().semantics { contentDescription = named; role = Role.Button }
             .pointerInput(Unit) { detectTapGestures { seek((it.x / size.width).coerceIn(0f, 1f)) } }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
@@ -305,33 +326,51 @@ fun Scrubber(progress: () -> Float, playing: Boolean, modifier: Modifier = Modif
             },
     ) {
         val at = (if (drag >= 0) drag else progress()).coerceIn(0f, 1f)
-        val pen = 5.dp.toPx()
+        val pen = 5.dp.toPx() * b.thick
         val mid = size.height / 2
         val x0 = pen / 2
         val x1 = x0 + (size.width - pen) * at
-        val rise = 4.dp.toPx() * swell * (1 - thumb * 0.7f)
-        val long = 34.dp.toPx()
-        if (x1 + pen * 2.4f < size.width - pen / 2) drawLine(c.ink.copy(alpha = 0.2f), Offset(x1 + pen * 2.4f, mid), Offset(size.width - pen / 2, mid), pen, StrokeCap.Round)
+        val time = pulse.floatValue
+        val dt = if (flow[0] < 0f) 0f else (time - flow[0]).coerceIn(0f, 0.2f)
+        flow[0] = time
+        val follow = Store.look.value.sync
+        val pace = if (follow) Tempo.pace else 60f
+        val ease = if (flow[1] == 0f) 1f else (dt * 1.2f).coerceAtMost(1f)
+        flow[2] += (pace - flow[2]) * ease
+        flow[3] += ((if (follow) 1.2f + 6f * ((pace - 60f) / 110f).coerceIn(0f, 1.1f) else 3f) - flow[3]) * ease
+        flow[4] += ((if (follow) 34f else 40f) - flow[4]) * ease
+        flow[1] = (flow[1] + dt * flow[2] / 60f) % 1f
+        val rise = flow[3].dp.toPx() * swell * (1 - thumb * 0.7f) * b.tall
+        val long = flow[4].dp.toPx()
+        val gap = pen * if (b.knob > 0.05f) 2.4f else 1.8f
+        if (x1 + gap < size.width - pen / 2) drawLine(c.ink.copy(alpha = (0.2f * b.rest).coerceAtMost(1f)), Offset(x1 + gap, mid), Offset(size.width - pen / 2, mid), pen, StrokeCap.Round)
         val path = Path()
         var x = x0
         var begun = false
         while (x <= x1) {
             val fade = minOf(1f, (x - x0) / long, (x1 - x) / (long * 0.5f)).coerceAtLeast(0f)
-            val y = mid + sin((x / long - pulse.floatValue * 1.25f % 1f) * 2 * PI.toFloat()) * rise * fade
+            val y = mid + sin((x / long - flow[1]) * 2 * PI.toFloat()) * rise * fade
             if (begun) path.lineTo(x, y) else { path.moveTo(x, y); begun = true }
             x += 3f
         }
-        if (begun) drawPath(path, c.accent, style = Stroke(pen, cap = StrokeCap.Round, join = StrokeJoin.Round))
         val w = pen * (1.3f + thumb * 0.6f)
-        val h = 20.dp.toPx() + 14.dp.toPx() * thumb
-        drawRoundRect(c.accent, Offset(x1 - w / 2, mid - h / 2), Size(w, h), CornerRadius(w / 2))
+        val h = (20.dp.toPx() + 14.dp.toPx() * thumb) * b.knob
+        val line = if (look == null || c.accent == c.second) androidx.compose.ui.graphics.SolidColor(c.accent) else Brush.horizontalGradient(listOf(c.accent, c.second), 0f, size.width)
+        if (begun) clipRect(right = if (h > 1f) x1 - w / 2 else size.width) { drawPath(path, line, style = Stroke(pen, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+        if (h > 1f) drawRoundRect(line, Offset(x1 - w / 2, mid - h / 2), Size(w, h), CornerRadius(w / 2))
     }
 }
 
-enum class Glyph { SONG, TYPE, BACK, NEXT, LOCK, GEAR, DOWN, ERASE, DONE, RESET }
+enum class Glyph { SONG, TYPE, BACK, NEXT, GEAR, DOWN, ERASE, DONE, RESET }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, size: Dp = 24.dp) = Canvas(Modifier.size(size)) { glyph(glyph, color) }
+
+private fun DrawScope.solid(path: Path, color: Color, pen: Float) = drawIntoCanvas {
+    it.nativeCanvas.drawPath(path.asAndroidPath(), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color.toArgb(); style = android.graphics.Paint.Style.FILL_AND_STROKE; strokeWidth = pen; strokeJoin = android.graphics.Paint.Join.ROUND
+    })
+}
 
 private fun DrawScope.glyph(g: Glyph, color: Color) {
     val u = size.minDimension
@@ -343,7 +382,7 @@ private fun DrawScope.glyph(g: Glyph, color: Color) {
         Glyph.BACK, Glyph.NEXT -> {
             val m = if (g == Glyph.NEXT) 1f else -1f
             val tri = Path().apply { moveTo(u * (0.5f - m * 0.24f), u * 0.27f); lineTo(u * (0.5f + m * 0.12f), u * 0.5f); lineTo(u * (0.5f - m * 0.24f), u * 0.73f); close() }
-            drawPath(tri, color); drawPath(tri, color, style = pen)
+            solid(tri, color, pen.width)
             line(0.5f + m * 0.32f, 0.26f, 0.5f + m * 0.32f, 0.74f)
         }
         Glyph.GEAR -> { drawPath(flower(center, u * 0.42f, 0.16f, 8, 0f), color, style = pen); drawCircle(color, u * 0.12f, style = pen) }
@@ -357,19 +396,13 @@ private fun DrawScope.glyph(g: Glyph, color: Color) {
             drawPath(Path().apply { moveTo(u * 0.34f, u * 0.24f); lineTo(u * 0.88f, u * 0.24f); lineTo(u * 0.88f, u * 0.76f); lineTo(u * 0.34f, u * 0.76f); lineTo(u * 0.1f, u * 0.5f); close() }, color, style = pen)
             line(0.48f, 0.4f, 0.68f, 0.6f); line(0.68f, 0.4f, 0.48f, 0.6f)
         }
-        Glyph.LOCK -> {
-            drawRoundRect(color, Offset(u * 0.22f, u * 0.45f), Size(u * 0.56f, u * 0.4f), CornerRadius(u * 0.12f))
-            val bow = Path().apply { moveTo(u * 0.34f, u * 0.47f); lineTo(u * 0.34f, u * 0.32f); cubicTo(u * 0.34f, u * 0.1f, u * 0.66f, u * 0.1f, u * 0.66f, u * 0.32f); lineTo(u * 0.66f, u * 0.47f) }
-            drawPath(bow, color, style = pen)
-        }
     }
 }
 
 @Composable
-internal fun PlayGlyph(t: Float, color: Color, side: Dp) {
+internal fun PlayGlyph(t: Float, color: Color, side: Dp, full: Boolean = true) {
     Canvas(Modifier.size(side)) {
         val u = size.minDimension
-        val pen = Stroke(u * 0.12f, join = StrokeJoin.Round)
         fun half(a: List<Offset>, b: List<Offset>) = Path().apply {
             a.indices.forEach { i ->
                 val p = Offset(mix(a[i].x, b[i].x, t) * u, mix(a[i].y, b[i].y, t) * u)
@@ -377,10 +410,10 @@ internal fun PlayGlyph(t: Float, color: Color, side: Dp) {
             }
             close()
         }
-        listOf(
-            half(listOf(Offset(.26f, .16f), Offset(.55f, .33f), Offset(.55f, .67f), Offset(.26f, .84f)), listOf(Offset(.22f, .16f), Offset(.36f, .16f), Offset(.36f, .84f), Offset(.22f, .84f))),
-            half(listOf(Offset(.55f, .33f), Offset(.84f, .5f), Offset(.84f, .5f), Offset(.55f, .67f)), listOf(Offset(.64f, .16f), Offset(.78f, .16f), Offset(.78f, .84f), Offset(.64f, .84f))),
-        ).forEach { drawPath(it, color); drawPath(it, color, style = pen) }
+        val one = half(listOf(Offset(.26f, .16f), Offset(.55f, .33f), Offset(.55f, .67f), Offset(.26f, .84f)), listOf(Offset(.22f, .16f), Offset(.36f, .16f), Offset(.36f, .84f), Offset(.22f, .84f)))
+        val two = half(listOf(Offset(.55f, .33f), Offset(.84f, .5f), Offset(.84f, .5f), Offset(.55f, .67f)), listOf(Offset(.64f, .16f), Offset(.78f, .16f), Offset(.78f, .84f), Offset(.64f, .84f)))
+        if (full) solid(Path().apply { addPath(one); addPath(two) }, color, u * 0.12f)
+        else drawPath(Path.combine(androidx.compose.ui.graphics.PathOperation.Union, one, two), color, style = Stroke(u * 0.085f, join = StrokeJoin.Round))
     }
 }
 
@@ -396,12 +429,13 @@ fun RoundButton(glyph: Glyph, label: String, modifier: Modifier = Modifier, size
 @Composable
 fun Fold(title: String, about: String = "", modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalColours.current
-    var open by rememberSaveable(title) { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
+    val state = stringResource(if (open) R.string.expanded else R.string.collapsed)
     val t by animateFloatAsState(if (open) 1f else 0f, spring(0.75f, 420f), label = "fold")
     val hold = rememberHold()
     Column(modifier.fillMaxWidth().pushes().drawBehind { shade(30.dp.toPx()) }.clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.055f))) {
         Row(
-            Modifier.fillMaxWidth().press(1f, light = hold, boxed = true) { open = !open }.semantics { role = Role.Button; stateDescription = if (open) "Expanded" else "Collapsed" }
+            Modifier.fillMaxWidth().press(1f, light = hold, boxed = true) { open = !open }.semantics { role = Role.Button; stateDescription = state }
                 .heightIn(min = 68.dp).ground(c.panel, 30.dp, hold, c.accent, bare = true).padding(horizontal = 22.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -425,4 +459,4 @@ fun Fold(title: String, about: String = "", modifier: Modifier = Modifier, conte
 fun Cap(text: String) = Txt(text, Flex.text(14, 600, LocalColours.current.muted), Modifier.padding(start = 14.dp, top = 8.dp))
 
 @Composable
-fun Side(content: @Composable () -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+fun Side(scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), content: @Composable () -> Unit) = Row(Modifier.horizontalScroll(scroll).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }

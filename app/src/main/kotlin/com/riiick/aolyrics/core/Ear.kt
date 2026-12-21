@@ -19,12 +19,13 @@ object Ear {
 
     fun allowed(context: Context) = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    private class Band {
+    internal class Band {
         private var floor = 0f
         private var peak = 1e-4f
         private var mean = 0f
         private var biggest = 0.02f
         var out = 0f
+        var hit = 0f
         fun feed(v: Float, dt: Float, fall: Float) {
             fun k(seconds: Float) = 1 - exp(-dt / seconds)
             peak = maxOf(v, peak - (peak - floor) * k(3f))
@@ -33,6 +34,7 @@ object Ear {
             val jump = (v - mean).coerceAtLeast(0f)
             mean += (v - mean) * k(if (v > mean) 0.12f else 0.07f)
             biggest = maxOf(jump, biggest - biggest * k(4f), 0.004f)
+            hit = (jump / biggest).coerceAtMost(1f)
             val x = maxOf((jump / biggest).coerceAtMost(1f).pow(1.3f), 0.45f * level.pow(1.6f))
             out = if (x > out) out + (x - out) * k(0.012f) else out * exp(-dt / fall)
         }
@@ -117,12 +119,21 @@ object Ear {
                 if (quiet > 1f) {
                     val at = Player.position() + Store.look.value.offset
                     val lines = (Player.found.value as? Found.Synced)?.lines.orEmpty()
-                    val hit = if (at > sungTo && at - sungTo < 1_000) sung(lines, sungTo, at) else 0f
+                    val step = at > sungTo && at - sungTo < 1_000
+                    val hit = if (step) sung(lines, sungTo, at) else 0f
+                    val grid = Tempo.grid(Player.track.value, lines)
+                    if (grid != null) {
+                        val n = grid.count(at)
+                        val beat = if (step && n != grid.count(sungTo)) (if (Math.floorMod(n, 4L) == 0L) 1f else 0.7f) else 0f
+                        low = maxOf(low * exp(-dt / 0.42f), beat * 0.9f)
+                        high = maxOf(high * exp(-dt / 0.32f), hit * 0.8f)
+                    } else {
+                        if (hit > 0f) beats++
+                        low = maxOf(low * exp(-dt / 0.42f), if (hit == 1f || beats % 2 == 0) hit * 0.9f else 0f)
+                        high = maxOf(high * exp(-dt / 0.32f), if (hit < 1f && beats % 2 == 1) hit * 0.9f else 0f)
+                    }
                     sungTo = at
-                    if (hit > 0f) beats++
-                    low = maxOf(low * exp(-dt / 0.42f), if (hit == 1f || beats % 2 == 0) hit * 0.9f else 0f)
-                    high = maxOf(high * exp(-dt / 0.32f), if (hit < 1f && beats % 2 == 1) hit * 0.9f else 0f)
-                    hears = lines.isNotEmpty()
+                    hears = lines.isNotEmpty() || grid != null
                     if (talks && ++turn % 5 == 0) android.util.Log.d("AOLyrics", "low %.2f high %.2f words".format(low, high))
                     continue
                 }
@@ -134,9 +145,10 @@ object Ear {
                 val fall = 0.45f - 0.27f * Store.look.value.react
                 lowBand.feed(sqrt(lows / all) * loud, dt, fall)
                 highBand.feed(sqrt(highs / all) * loud, dt, fall)
+                if (loud > 0f) Tempo.hear(lowBand.hit + 0.4f * highBand.hit, android.os.SystemClock.uptimeMillis())
                 low = lowBand.out
                 high = highBand.out
-                if (talks && ++turn % 5 == 0) android.util.Log.d("AOLyrics", "low %.2f high %.2f loud %.3f".format(low, high, loud))
+                if (talks && ++turn % 5 == 0) android.util.Log.d("AOLyrics", "low %.2f high %.2f loud %.3f pace %.0f".format(low, high, loud, Tempo.pace))
             }
         } catch (e: RuntimeException) {
             android.util.Log.w("AOLyrics", "stopped listening", e)

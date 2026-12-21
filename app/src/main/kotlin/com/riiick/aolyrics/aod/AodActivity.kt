@@ -1,6 +1,5 @@
 package com.riiick.aolyrics.aod
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.hardware.Sensor
@@ -104,14 +103,7 @@ class AodActivity : ComponentActivity() {
                 }
             }
         }
-        setContent { AppTheme { AodScreen(onUnlock = { if (preview) finishAndRemoveTask() else unlock() }, onWake = ::finishAndRemoveTask) } }
-    }
-
-    private fun unlock() {
-        getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-            override fun onDismissSucceeded() = finishAndRemoveTask()
-        })
-        if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) finishAndRemoveTask()
+        setContent { AppTheme { AodScreen(onWake = ::finishAndRemoveTask) } }
     }
 
     override fun onStart() {

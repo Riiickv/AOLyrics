@@ -28,15 +28,15 @@ class Source(context: Context) {
     private val dir = File(context.cacheDir, "lyrics").apply { mkdirs() }
     private val away = CoroutineScope(Dispatchers.IO)
 
-    suspend fun find(track: Track, latin: Boolean, guess: Boolean): Found = withContext(Dispatchers.IO) {
+    suspend fun find(track: Track, latin: Boolean): Found = withContext(Dispatchers.IO) {
         val file = File(dir, hash("${track.title}|${track.artist}|${track.duration / 2000}|$latin|3"))
-        runCatching { if (file.exists()) return@withContext read(JSONObject(file.readText().also { file.setLastModified(System.currentTimeMillis()) }), track, latin, guess) ?: Found.None }
+        runCatching { if (file.exists()) return@withContext read(JSONObject(file.readText().also { file.setLastModified(System.currentTimeMillis()) }), track, latin) ?: Found.None }
         val record = try {
             pick(track, latin, file)
         } catch (e: Exception) {
             return@withContext Found.Offline
         } ?: return@withContext Found.None
-        val found = read(record, track, latin, guess) ?: return@withContext Found.None
+        val found = read(record, track, latin) ?: return@withContext Found.None
         runCatching { file.writeText(record.toString()); trim() }
         found
     }
@@ -94,13 +94,13 @@ class Source(context: Context) {
 
     private fun synced(o: JSONObject) = o.optString("syncedLyrics").let { it.isNotBlank() && it != "null" }
 
-    private fun read(o: JSONObject, track: Track, latin: Boolean, guess: Boolean): Found? {
+    private fun read(o: JSONObject, track: Track, latin: Boolean): Found? {
         val full = o.optString("lyricsfile")
         val lines = (if (o.has("lyrics")) Lyrics.parsePlus(o, track.duration) else null) ?: (if (full.contains("lines:")) runCatching { late(Lyrics.parseLyricsfile(full)) }.getOrNull() else null)
             ?.takeIf { it.isNotEmpty() }
             ?: Lyrics.parseLrc(o.optString("syncedLyrics"), track.duration)
         if (lines.isEmpty()) return null
-        val timed = if (guess) Lyrics.guess(lines) else lines
+        val timed = Lyrics.guess(lines)
         return Found.Synced(if (latin) romanise(timed) else timed)
     }
 

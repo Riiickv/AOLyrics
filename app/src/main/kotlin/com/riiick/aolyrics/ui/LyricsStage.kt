@@ -123,11 +123,11 @@ fun Tint.ends(mood: Mood): Pair<Int, Int> = when (kind) {
     TintKind.OWN -> C.HSVToColor(floatArrayOf(from, strength, 1f)) to C.HSVToColor(floatArrayOf(to, strength, 1f))
 }
 
-private class Painter(val lines: List<Line>, val look: Look, val width: Float, val px: Float, val gap: Float, val shade: Boolean, val flat: Boolean) {
+private class Painter(val lines: List<Line>, val look: Look, val width: Float, val px: Float, val gap: Float, val shade: Boolean, val flat: Boolean, val slow: Boolean) {
     private val laid = HashMap<Int, Laid>()
     private val rtl = BooleanArray(lines.size) { i -> lines[i].text.firstOrNull { it.isLetter() }?.let { Character.getDirectionality(it) in 1..2 } ?: false }
     val centres = HashMap<Int, Pair<Float, Float>>()
-    private val duet = look.duet && lines.any { it.side == 2 }
+    private val duet = lines.any { it.side == 2 }
     private val above = look.roman == Roman.ABOVE
     private val gradual = look.roman == Roman.GRADUAL
     private val native = arrayOfNulls<String>(lines.size).also { all ->
@@ -162,7 +162,7 @@ private class Painter(val lines: List<Line>, val look: Look, val width: Float, v
     private fun lay(i: Int, place: Int, alt: Boolean = false): Laid = laid.getOrPut(i * 8 + (place.coerceIn(-1, 1) + 1) * 2 + if (alt) 1 else 0) {
         val s = style(place)
         val words = lines[i].words
-        val paint = Flex.paint(s)
+        val paint = Paint(Flex.paint(s))
         var space = 0f
         fun measure(scale: Float): FloatArray {
             paint.letterSpacing = s.spacing
@@ -258,8 +258,8 @@ private class Painter(val lines: List<Line>, val look: Look, val width: Float, v
     private fun cut(i: Int, k: Int): Cut = cuts.getOrPut(i * 512 + k) {
         val word = lines[i].words[k]
         val long = word.end - word.start
-        val sung = if (rtl[i] || !look.sung) Letters(listOf(word.text), floatArrayOf(0f, 1f), floatArrayOf(1f)) else Letters.of(word.text, long)
-        val paint = Flex.paint(look.now)
+        val sung = if (rtl[i]) Letters(listOf(word.text), floatArrayOf(0f, 1f), floatArrayOf(1f)) else Letters.of(word.text, if (slow) 0 else long)
+        val paint = Paint(Flex.paint(look.now))
         paint.letterSpacing = look.now.spacing
         paint.textSize = 100f
         val all = paint.measureText(word.text).coerceAtLeast(1f)
@@ -384,7 +384,7 @@ private class Painter(val lines: List<Line>, val look: Look, val width: Float, v
         val e = ease(ph)
         val na = if (turning) lay(i, a, true) else la
         val nb = if (turning) lay(i, a + 1, true) else lb
-        val x = mix(mix(na.x[k], nb.x[k], t), mix(la.x[k], lb.x[k], t), if (turning) e else 1f) + if (ph >= 1f && look.sung && look.fill && close > 0f && !lines[i].rest) aside(i, k, lay(i, 0), position, close) else 0f
+        val x = mix(mix(na.x[k], nb.x[k], t), mix(la.x[k], lb.x[k], t), if (turning) e else 1f) + if (ph >= 1f && look.fill && close > 0f && !lines[i].rest) aside(i, k, lay(i, 0), position, close) else 0f
         val w = mix(la.w[k], lb.w[k], t).coerceAtLeast(1f)
         val y = centre + mix(mix(na.y[k], nb.y[k], t), mix(la.y[k], lb.y[k], t), if (turning) e else 1f)
 
@@ -426,11 +426,11 @@ private class Painter(val lines: List<Line>, val look: Look, val width: Float, v
             return
         }
         if (under) echo(canvas, if (alt) word.native ?: word.text else word.text, paint, x, y, alpha * lit)
-        if (fills && look.sung && !lines[i].rest && position > word.start - 200) {
+        if (fills && !lines[i].rest && position > word.start - 200) {
             sing(canvas, i, k, paint, x, y, w, alpha, near, lit, position, pose, centre, mood)
             return
         }
-        if (fills && look.held && !lines[i].rest && word.end - word.start >= HELD) glow(canvas, word, paint, x, y, alpha * near, position)
+        if (fills && !slow && !lines[i].rest && word.end - word.start >= HELD) glow(canvas, word, paint, x, y, alpha * near, position)
         if (alpha * lit < 1f) paint.alpha = (255 * alpha * lit).roundToInt()
         paint.textAlign = Paint.Align.LEFT
         val text = if (alt) word.native ?: word.text else word.text
@@ -537,11 +537,10 @@ private class Painter(val lines: List<Line>, val look: Look, val width: Float, v
         val now = (position - word.start).toFloat()
         fun flare(j: Int): Float {
             val since = now - cut.sung.begins[j] * long
-            val pass = if (!look.voice || since < -90f) 0f else if (since < 60f) (since + 90f) / 150f else 0.35f + 0.65f * kotlin.math.exp(-(since - 60f) / 420f)
-            return maxOf(if (look.held && held > 0.04f) grow[j] else 0f, 0.9f * pass * near)
+            val pass = if (since < -90f) 0f else if (since < 60f) (since + 90f) / 150f else 0.35f + 0.65f * kotlin.math.exp(-(since - 60f) / 420f)
+            return maxOf(if (held > 0.04f) grow[j] else 0f, 0.9f * pass * near)
         }
-        val glows = look.voice || look.held && held > 0.04f
-        for (pass in (if (glows) 0 else 1)..1) {
+        for (pass in 0..1) {
             var push = -wider / 2
             for (j in 0 until n) {
                 val from = x + w * cut.at[j]
@@ -577,7 +576,7 @@ private class Painter(val lines: List<Line>, val look: Look, val width: Float, v
                         wider.draw(canvas, from, y, size, paint)
                     } else {
                         canvas.drawText(cut.sung.text[j], from, y, paint)
-                        if (glows && soft == null) {
+                        if (soft == null) {
                             val hot = flare(j)
                             if (hot > 0.04f) {
                                 paint.shader = null
@@ -664,6 +663,7 @@ private class Painter(val lines: List<Line>, val look: Look, val width: Float, v
     }
 
     private fun hold(word: Word): Float {
+        if (slow) return 0f
         val ms = word.end - word.start
         if (word.native == null) return Letters.held(ms)
         val beats = Regex("[aeiou]+").findAll(word.text.lowercase()).count().coerceAtLeast(1)
@@ -761,6 +761,7 @@ fun LyricsStage(
     grab: Boolean = true,
     shade: Boolean = false,
     onHold: (() -> Unit)? = null,
+    slow: Boolean = false,
 ) {
     if (lines.isEmpty()) return
     val density = LocalDensity.current
@@ -856,7 +857,7 @@ fun LyricsStage(
             val morphing = follow && settings.roman == Roman.GRADUAL && (index..index + 1).any { j -> lines.getOrNull(j)?.let { at > it.start - MORPH - 60 && at < it.start + 60 } == true }
             val moving = now - move.start < settings.flowMs * tail() || browse != null || open > 0f || morphing
             val line = lines[index]
-            val filling = playing && follow && line.timed && (settings.fill || line.rest) && at > line.start - 500 && at < maxOf(line.end, line.words.maxOf { it.end }) + 600
+            val filling = playing && (follow || slow) && line.timed && (settings.fill || line.rest) && at > line.start - 500 && at < maxOf(line.end, line.words.maxOf { it.end }) + 600
             val place = head(now)
             val went = place - was[0]
             was[0] = place
@@ -869,22 +870,19 @@ fun LyricsStage(
             if (moving || moved || at != drawn) frame = now
             moved = moving
             drawn = at
-            if (follow && playing && settings.voice && settings.fill && browse == null) holder[0]?.takeIf { it.lines === lines }?.voice(index, at)?.let { v ->
+            if ((follow || slow) && playing && settings.fill && browse == null) holder[0]?.takeIf { it.lines === lines }?.voice(index, at)?.let { v ->
                 val where = Offset(v.x, v.y) + spot[0].topLeft
                 field.say(where, v.strength)
-                val key = if (settings.sung) v.letter else v.word
+                val key = v.letter
                 if (key != struck[0]) {
-                    val fresh = v.word != struck[0] / 64 && settings.sung || !settings.sung
+                    val fresh = v.word != struck[0] / 64
                     struck[0] = key
-                    if (!boxed) {
-                        if (settings.sung) field.knock(where - field.origin, (if (fresh) 12f else 7f) + 26f * v.held * v.weight, (60f + 60f * v.held) * density.density)
-                        else field.knock(where - field.origin, 12f + 30f * v.held, (70f + 60f * v.held) * density.density)
-                    }
+                    if (!boxed) field.knock(where - field.origin, (if (fresh) 12f else 7f) + 26f * v.held * v.weight, (60f + 60f * v.held) * density.density)
                 }
             }
             if (moving) withFrameNanos { }
             else if (filling) {
-                pace.next()
+                if (slow) delay(66) else pace.next()
             }
             else if (playing && follow) {
                 val then = lines.getOrNull(index + 1)?.start ?: (at + 1_000)
@@ -937,8 +935,8 @@ fun LyricsStage(
             ),
     ) {
         val now = frame
-        val painter = holder[0]?.takeIf { it.lines === lines && it.look == look && it.width == size.width && it.shade == shade && it.flat == !follow }
-            ?: Painter(lines, look, size.width, density.density * density.fontScale, density.density * 14, shade, !follow).also { holder[0] = it }
+        val painter = holder[0]?.takeIf { it.lines === lines && it.look == look && it.width == size.width && it.shade == shade && it.flat == !follow && it.slow == slow }
+            ?: Painter(lines, look, size.width, density.density * density.fontScale, density.density * 14, shade, !follow, slow).also { holder[0] = it }
         val at = clock() + look.offset
         drawIntoCanvas { painter.draw(it.nativeCanvas, size.height, mood, { across, word -> head(now, across, word) }, open, at) { across -> pose(now, across) } }
 if (!boxed && follow) {

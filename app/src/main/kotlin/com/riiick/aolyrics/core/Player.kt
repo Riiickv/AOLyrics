@@ -47,6 +47,7 @@ object Player {
     val cover = MutableStateFlow<Bitmap?>(null)
     val mood = MutableStateFlow(Mood.Default)
     val found = MutableStateFlow<Found>(Found.None)
+    val alone = MutableStateFlow(false)
     val film = MutableStateFlow<File?>(null)
     val acts = MutableStateFlow<List<Act>>(emptyList())
     val seen = MutableStateFlow<List<SeenApp>>(emptyList())
@@ -65,10 +66,10 @@ object Player {
         this.context = context
         source = Source(context)
         scope.launch {
-            combine(track, Store.look.map { it.latin to it.guess }.distinctUntilChanged()) { t, how -> t to how }.collectLatest { (t, how) ->
-                if (t == null) { found.value = Found.None; return@collectLatest }
+            combine(track, Store.look.map { it.latin }.distinctUntilChanged()) { t, latin -> t to latin }.collectLatest { (t, latin) ->
+                if (t == null) { alone.value = false; found.value = Found.None; return@collectLatest }
                 found.value = Found.Loading
-                found.value = source.find(t, how.first, how.second)
+                settle(source.find(t, latin))
             }
         }
         if (!BuildConfig.LRCLIB_ONLY) scope.launch {
@@ -81,13 +82,15 @@ object Player {
         scope.launch { Store.look.map { it.apps }.distinctUntilChanged().collectLatest { choose() } }
     }
 
+    private fun settle(f: Found) { alone.value = f !is Found.Synced; found.value = f }
+
     fun retry() {
         val t = track.value ?: return
         if (found.value != Found.Offline) return
         scope.launch {
             found.value = Found.Loading
-            val result = Store.look.value.let { source.find(t, it.latin, it.guess) }
-            if (track.value == t) found.value = result
+            val result = Store.look.value.let { source.find(t, it.latin) }
+            if (track.value == t) settle(result)
         }
     }
 

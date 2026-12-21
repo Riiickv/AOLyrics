@@ -16,7 +16,6 @@ object Updates {
 
     suspend fun check(context: Context) = withContext(Dispatchers.IO) {
         if (!BuildConfig.UPDATES) return@withContext
-        if (!Store.look.value.updates) { found.value = null; return@withContext }
         val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
         val kept = prefs.getString("version", null)?.let { v -> Release(v, prefs.getString("url", PAGE) ?: PAGE) }?.takeIf { newer(it.version) }
         found.value = kept

@@ -1,6 +1,6 @@
 # AOLyrics Privacy Policy
 
-Last updated: 14 December 2026
+Last updated: 21 December 2026
 
 I made AOLyrics because I wanted to see the lyrics on my lock screen while music
 plays. There is no account, no ads and no tracking. I don't have a server and I
@@ -11,8 +11,14 @@ don't collect anything.
 To find the lyrics, the app sends the title, artist and length of the song to
 LyricsPlus (lyricsplus.binimum.org) and, if needed, to LRCLIB (lrclib.net).
 
+If Song tempo is on and the phone plays no sound, it sends the title and artist
+to GetSongBPM (api.getsong.co) to get the tempo.
+
 If animated covers are on, it sends the title and artist to artwork.boidu.dev and
 downloads the video from Apple.
+
+The version from GitHub asks GitHub (api.github.com) for the latest version each
+time it opens. GitHub sees your IP address.
 
 If you tap Buy a coffee, the app opens buymeacoffee.com/riiickv in your browser.
 Nothing else is sent with it.

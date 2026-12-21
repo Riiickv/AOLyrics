@@ -1,5 +1,7 @@
 package com.riiick.aolyrics.ui
 
+import com.riiick.aolyrics.R
+import androidx.compose.ui.res.stringResource
 import com.riiick.aolyrics.BuildConfig
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
@@ -70,7 +72,7 @@ import com.riiick.aolyrics.core.Player
 import com.riiick.aolyrics.core.Store
 import java.io.File
 
-private val shapes: Map<String, RoundedPolygon> by lazy {
+internal val shapes: Map<String, RoundedPolygon> by lazy {
     with(MaterialShapes) {
         linkedMapOf(
             "Circle" to Circle, "Square" to Square, "Slanted" to Slanted, "Arch" to Arch, "Pill" to Pill, "Oval" to Oval,
@@ -128,9 +130,10 @@ fun Cover(playing: Boolean, modifier: Modifier, onClick: () -> Unit) {
         t.animateTo(1f, spring(0.7f, 180f))
     }
     val hold = { sheets.show { CoverSheet() } }
+    val hint = stringResource(R.string.cover_hint)
     Box(
         modifier.padding(horizontal = 60.dp).aspectRatio(1f).graphicsLayer { scaleX = grow; scaleY = grow }.press(0.96f, onHold = hold, onClick = onClick)
-            .semantics { contentDescription = "Cover. Tap to open the player, hold for options" },
+            .semantics { contentDescription = hint },
     ) {
         if (look.backdrop != Backdrop.COVER) Art(playing, Modifier.fillMaxSize().graphicsLayer { shape = Cut(morph, t.value.coerceIn(0f, 1f), turn); clip = true }, look.film)
     }
@@ -230,32 +233,40 @@ fun CoverSheet() {
     val film by Player.film.collectAsStateWithLifecycle()
     val c = LocalColours.current
     Column(Modifier.heightIn(max = 640.dp).meltEdges(0.dp, 34.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 30.dp), Arrangement.spacedBy(8.dp)) {
-        Txt("Album cover", Flex.text(26, 750, c.ink), Modifier.padding(start = 8.dp, bottom = 6.dp))
-        Cap("Background")
-        Chips(Backdrop.entries, look.backdrop, { it.label }) { b -> Store.set { it.copy(backdrop = b) } }
-        if (!BuildConfig.LRCLIB_ONLY) Tile("Animated cover", look.film, Modifier.fillMaxWidth(), if (look.film && film == null) "Not available for this song" else "") { Store.set { it.copy(film = !it.film) } }
+        Txt(stringResource(R.string.cover), Flex.text(26, 750, c.ink), Modifier.padding(start = 8.dp, bottom = 6.dp))
+        Cap(stringResource(R.string.background))
+        Chips(Backdrop.entries, look.backdrop, { stringResource(it.label) }) { b -> Store.set { it.copy(backdrop = b) } }
+        if (!BuildConfig.LRCLIB_ONLY) Tile(stringResource(R.string.film), look.film, Modifier.fillMaxWidth(), if (look.film && film == null) stringResource(R.string.film_none) else "") { Store.set { it.copy(film = !it.film) } }
         if (look.backdrop != Backdrop.COVER) {
-            Tile("Rotate while playing", look.spin, Modifier.fillMaxWidth()) { Store.set { it.copy(spin = !it.spin) } }
-            Cap("Shape")
-            shapes.entries.chunked(6).forEach { row ->
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-                    row.forEach { (name, shape) ->
-                        val on = look.shape == name
-                        val t by animateFloatAsState(if (on) 1f else 0f, spring(0.6f, 420f), label = "shape")
-                        val path = remember(name) { Morph(shape, shape).toPath(0f) }
-                        Box(
-                            Modifier.weight(1f).press(0.85f) { Store.set { it.copy(shape = name) } }.aspectRatio(1f).semantics { contentDescription = name; selected = on },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Canvas(Modifier.fillMaxSize().padding(6.dp)) {
-                                val side = size.minDimension * (0.82f + 0.18f * t)
-                                val p = Path().apply { addPath(path); transform(Matrix().apply { translate((size.width - side) / 2, (size.height - side) / 2); scale(side, side) }) }
-                                drawPath(p, lerp(Color(0xFF3A3A3A), c.accent, t.coerceIn(0f, 1f)))
-                            }
+            Tile(stringResource(R.string.rotate), look.spin, Modifier.fillMaxWidth()) { Store.set { it.copy(spin = !it.spin) } }
+            Cap(stringResource(R.string.shape))
+            ShapeGrid(look.shape) { name -> Store.set { it.copy(shape = name) } }
+        }
+    }
+}
+
+@Composable
+internal fun ShapeGrid(now: String, pick: (String) -> Unit) {
+    val c = LocalColours.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        shapes.entries.chunked(6).forEach { row ->
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+                row.forEach { (name, shape) ->
+                    val on = now == name
+                    val t by animateFloatAsState(if (on) 1f else 0f, spring(0.6f, 420f), label = "shape")
+                    val path = remember(name) { Morph(shape, shape).toPath(0f) }
+                    Box(
+                        Modifier.weight(1f).press(0.85f) { pick(name) }.aspectRatio(1f).semantics { contentDescription = name; selected = on },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(Modifier.fillMaxSize().padding(6.dp)) {
+                            val side = size.minDimension * (0.82f + 0.18f * t)
+                            val p = Path().apply { addPath(path); transform(Matrix().apply { translate((size.width - side) / 2, (size.height - side) / 2); scale(side, side) }) }
+                            drawPath(p, lerp(Color(0xFF3A3A3A), c.accent, t.coerceIn(0f, 1f)))
                         }
                     }
-                    repeat(6 - row.size) { Box(Modifier.weight(1f)) }
                 }
+                repeat(6 - row.size) { Box(Modifier.weight(1f)) }
             }
         }
     }

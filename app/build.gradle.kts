@@ -17,10 +17,11 @@ android {
         minSdk { version = release(33) }
         targetSdk { version = release(36) }
         versionCode = (findProperty("appCode") as String?)?.toInt() ?: 1
-        versionName = "1.0.5"
+        versionName = "1.5"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         buildConfigField("boolean", "STORE", "false")
         buildConfigField("boolean", "UPDATES", "false")
+        buildConfigField("String", "SONGBPM", "\"${providers.gradleProperty("songbpm").orNull.orEmpty()}\"")
         buildConfigField("boolean", "LRCLIB_ONLY", "${providers.gradleProperty("lrclibOnly").orNull == "true"}")
     }
     ndkVersion = "27.1.12297006"
@@ -73,7 +74,8 @@ android {
         listOf("debug", "release", "share", "github").forEach { getByName(it).kotlin.directories += "src/full/kotlin" }
     }
 
-    androidResources { noCompress += "ttf" }
+    androidResources { noCompress += "ttf"; generateLocaleConfig = true }
+    bundle { language { enableSplit = false } }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
